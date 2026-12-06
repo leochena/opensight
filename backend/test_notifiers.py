@@ -303,5 +303,88 @@ class ChannelTestTests(unittest.TestCase):
         m.assert_not_called()
 
 
+class JsonResponse:
+    """带 JSON body 的假响应，用来模拟 Telegram 的错误返回。"""
+
+    def __init__(self, status_code: int = 200, payload: dict | None = None):
+        self.status_code = status_code
+        self._payload = payload if payload is not None else {}
+        self.text = str(self._payload)
+
+    def json(self):
+        return self._payload
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+
+class TelegramFriendlyErrorTests(unittest.TestCase):
+    """Telegram 的英文报错要翻成个人用户能照做的中文提示，且不能泄露 token。"""
+
+    def _send(self, status: int, description: str) -> str:
+        n = TelegramNotifier({"bot_token": "SECRET-TOKEN", "chat_id": "1", "include_photo": False})
+        resp = JsonResponse(status, {"ok": False, "description": description})
+        with patch("httpx.post", return_value=resp):
+            with self.assertRaises(RuntimeError) as cm:
+                n.send(EventMessage.from_event(fake_event()))
+        return str(cm.exception)
+
+    def test_chat_id_is_the_bot_itself(self):
+        msg = self._send(400, "Bad Request: bot can't send messages to bots")
+        self.assertIn("机器人自己的 ID", msg)
+
+    def test_chat_not_found(self):
+        msg = self._send(400, "Bad Request: chat not found")
+        self.assertIn("自动获取", msg)
+
+    def test_invalid_token(self):
+        msg = self._send(401, "Unauthorized")
+        self.assertIn("BotFather", msg)
+
+    def test_blocked_by_user(self):
+        msg = self._send(403, "Forbidden: bot was blocked by the user")
+        self.assertIn("屏蔽", msg)
+
+    def test_unknown_error_keeps_raw_description(self):
+        msg = self._send(500, "Internal Server Error")
+        self.assertIn("500", msg)
+
+    def test_token_never_leaks_in_error(self):
+        n = TelegramNotifier({"bot_token": "SECRET-TOKEN", "chat_id": "1", "include_photo": False})
+        self.assertNotIn("SECRET-TOKEN", n.redact(self._send(400, "Bad Request: chat not found")))
+
+
+class TelegramDiscoveryTests(unittest.TestCase):
+    def test_get_me_returns_identity(self):
+        n = TelegramNotifier({"bot_token": "T"})
+        payload = {"ok": True, "result": {"id": 9232444735, "username": "huzhao213_bot", "first_name": "huzhao"}}
+        with patch("httpx.get", return_value=JsonResponse(200, payload)):
+            me = n.get_me()
+        self.assertEqual(me["id"], "9232444735")
+        self.assertEqual(me["username"], "huzhao213_bot")
+
+    def test_discover_dedupes_and_keeps_order(self):
+        n = TelegramNotifier({"bot_token": "T"})
+        payload = {
+            "ok": True,
+            "result": [
+                {"message": {"chat": {"id": 111, "type": "private", "first_name": "我"}}},
+                {"message": {"chat": {"id": 111, "type": "private", "first_name": "我"}}},
+                {"message": {"chat": {"id": -222, "type": "group", "title": "家人群"}}},
+                {"edited_message": {"chat": {"id": 333, "type": "private", "username": "someone"}}},
+                {"message": {"chat": {}}},
+            ],
+        }
+        with patch("httpx.get", return_value=JsonResponse(200, payload)):
+            chats = n.discover_chats()
+        self.assertEqual([c["chat_id"] for c in chats], ["111", "-222", "333"])
+        self.assertEqual(chats[1]["name"], "家人群")
+        self.assertEqual(chats[2]["name"], "someone")
+
+    def test_discover_without_token_returns_empty(self):
+        self.assertEqual(TelegramNotifier({}).discover_chats(), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

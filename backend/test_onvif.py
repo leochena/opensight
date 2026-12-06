@@ -1,8 +1,16 @@
 """ONVIF 凭据地址组装单测（零依赖，纯字符串逻辑）。"""
+import os
+import sys
+import tempfile
 import unittest
 from urllib.parse import unquote
 
-from app.onvif import build_onvif_source, build_source_for_camera
+# 固定配置，避免 unittest discover 的导入顺序影响其他测试
+os.environ["OPENSIGHT_CONFIG"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_config.yaml")
+os.environ.setdefault("OPENSIGHT_DATA_DIR", tempfile.mkdtemp(prefix="opensight_onvif_"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from app.onvif import build_onvif_source, build_source_for_camera  # noqa: E402
 
 
 class BuildOnvifSourceTests(unittest.TestCase):

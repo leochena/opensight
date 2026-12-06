@@ -517,12 +517,13 @@ def telegram_discover(payload: dict):
         chats = n.discover_chats()
     except Exception as e:
         raise HTTPException(400, f"获取失败：{n.redact(str(e))}")
-    if not chats:
-        raise HTTPException(
-            404,
-            "没有找到会话。请先在 Telegram 里给你的机器人（@开头的用户名）随便发一条消息，再点一次。",
-        )
-    return {"chats": chats}
+    bot: dict = {}
+    try:
+        bot = n.get_me()
+    except Exception as e:
+        log.warning("Telegram getMe 失败: %s", n.redact(str(e)))
+    # 没有会话不算错误：把机器人身份一并返回，界面据此给出可点击的对话入口
+    return {"chats": chats, "bot": bot}
 
 
 @app.put("/api/notifications")

@@ -1,11 +1,19 @@
 """go2rtc 流配置同步单测（零依赖，临时文件 + 假 session）。"""
 import os
+import sys
 import tempfile
 import unittest
 
 import yaml
 
-from app.main import sync_go2rtc
+# 必须在导入 app.* 之前固定配置：否则 unittest discover 按模块名加载时，
+# 本文件先被导入就会让整个进程用上真实 config.yaml（insightface 引擎），
+# 污染后面 test_pets 对 mock 引擎的断言。
+os.environ["OPENSIGHT_CONFIG"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_config.yaml")
+os.environ.setdefault("OPENSIGHT_DATA_DIR", tempfile.mkdtemp(prefix="opensight_go2rtc_"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from app.main import sync_go2rtc  # noqa: E402
 
 
 class FakeQuery:

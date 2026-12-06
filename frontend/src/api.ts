@@ -1,4 +1,4 @@
-import type { Camera, Config, Gallery, NotificationsResponse, OnvifDevice, Person, ScanDevice, ScanResult, SightEvent, TelegramChat } from './types'
+import type { Camera, Config, Gallery, NotificationsResponse, OnvifDevice, Person, ScanDevice, ScanResult, SightEvent, TelegramBot, TelegramChat } from './types'
 
 const B = '/api'
 
@@ -80,7 +80,7 @@ export const api = {
   getNotifications: () => req<NotificationsResponse>('/notifications'),
   /** 用界面上填的 token 查询最近给机器人发过消息的会话，免去手动找 chat_id */
   discoverTelegramChats: (botToken: string) =>
-    req<{ chats: TelegramChat[] }>('/notifications/telegram/discover', {
+    req<{ chats: TelegramChat[]; bot: TelegramBot }>('/notifications/telegram/discover', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bot_token: botToken }),
     }),

@@ -37,6 +37,44 @@ class TelegramNotifier(BaseNotifier):
     def redact(self, text: str) -> str:
         return text.replace(self.token, "***") if self.token else text
 
+    def _api_error(self, r: httpx.Response, action: str) -> RuntimeError:
+        """把 Telegram 的英文报错翻译成个人用户能直接照做的中文提示。"""
+        desc = ""
+        try:
+            desc = str((r.json() or {}).get("description") or "")
+        except Exception:
+            desc = r.text[:200]
+        low = desc.lower()
+        if r.status_code == 401:
+            hint = "Bot Token 无效或已失效，请回 @BotFather 用 /token 重新获取"
+        elif "send messages to bots" in low or "can't send to bots" in low:
+            hint = "chat_id 填成了机器人自己的 ID，机器人不能给自己发消息。请清空后点「自动获取」选你的会话"
+        elif "chat not found" in low:
+            hint = "找不到这个 chat_id：机器人还没被你启动，或 ID 填错了。请先给机器人发一条消息，再点「自动获取」"
+        elif "blocked by the user" in low:
+            hint = "机器人被你屏蔽了。请在 Telegram 里解除屏蔽并点一次 Start"
+        elif "chat administrator privileges" in low or "not enough rights" in low:
+            hint = "机器人在该群里没有发言权限，请把它设为管理员或换个会话"
+        elif "group chat was upgraded" in low:
+            hint = "该群已升级为超级群，chat_id 变了，请重新「自动获取」"
+        else:
+            hint = desc or f"HTTP {r.status_code}"
+        return RuntimeError(f"{action} 失败（{r.status_code}）：{hint}")
+
+    def get_me(self) -> dict:
+        """查机器人自己的身份，用来在界面上给出可点击的对话入口。"""
+        if not self.token:
+            return {}
+        r = httpx.get(self._url("getMe"), timeout=10)
+        if r.status_code != 200:
+            raise self._api_error(r, "读取机器人信息")
+        me = (r.json() or {}).get("result") or {}
+        return {
+            "id": str(me.get("id") or ""),
+            "username": str(me.get("username") or ""),
+            "name": str(me.get("first_name") or ""),
+        }
+
     def discover_chats(self) -> list[dict]:
         """列出最近给机器人发过消息的会话，供界面一键选择 chat_id。
 
@@ -46,7 +84,8 @@ class TelegramNotifier(BaseNotifier):
         if not self.token:
             return []
         r = httpx.get(self._url("getUpdates"), params={"limit": 50, "timeout": 0}, timeout=10)
-        r.raise_for_status()
+        if r.status_code != 200:
+            raise self._api_error(r, "读取会话列表")
         data = r.json()
         if not data.get("ok"):
             raise RuntimeError(str(data.get("description") or "getUpdates 失败"))
@@ -106,4 +145,5 @@ class TelegramNotifier(BaseNotifier):
             },
             timeout=10,
         )
-        r.raise_for_status()
+        if r.status_code != 200:
+            raise self._api_error(r, "发送消息")

@@ -33,7 +33,8 @@ mutual-light/
 │   ├── app/scan.py        局域网扫描：网段解析 + 并发 ONVIF/RTSP 探测
 │   ├── test_onvif.py      ONVIF 地址组装 + RTSPS 归一化单测（13 项）
 │   ├── test_scan.py       扫描引擎单测（12 项）
-│   └── test_go2rtc_sync.py go2rtc 流配置同步单测（3 项）
+│   ├── test_go2rtc_sync.py go2rtc 流配置同步单测（3 项）
+│   └── run_tests.py       统一测试入口（显式列模块，避免 discover 污染配置）
 ├── frontend/              React + TypeScript + Vite + Nginx
 │   ├── src/App.tsx        实时预览/比对库/事件/合规 四个页面
 │   ├── src/StreamPlayer.tsx go2rtc WebRTC 播放器（无公网 STUN）
@@ -85,6 +86,9 @@ mutual-light/
 - **真实模型实测**：人脸 buffalo_sc 检测到人脸并提 512 维特征；宠物 ONNX 提 512 维 L2 归一化向量、猫狗相似度区分明显（均已本机跑通）
 - **Docker 镜像真实构建验证**：在 Docker Desktop 29.9.3 上完整构建成功，并在容器内验证两个模型已固化（宠物 89MB ONNX、人脸 buffalo_sc 两个 ONNX）且能零网络真实推理。构建中发现并修复 2 个此前未暴露的 bug：`python-onvif-zeep` 包名错误（正确为 `onvif-zeep`）、insightface 源码编译缺 `g++`（Dockerfile 补 build-essential）
 - **通知适配器单测：12 项全部通过** —— 消息格式化与 HTML 转义、Telegram 出站 sendMessage 与密钥脱敏、三种群机器人消息体、cqhttp/OpenClaw 本地桥接、Webhook、多通道并发分发与单通道失败隔离、旧配置回退兼容
+- **Telegram 个人化配置（新增 9 项单测，共 33 项）** —— `discover_chats()` 自动列出会话免手查 chat_id、`get_me()` 返回机器人身份用于界面给出可点击对话入口、Telegram 英文报错翻成中文（chat_id 填成机器人自己 / chat not found / token 失效 / 被拉黑），且任何报错都不泄露 token
+- **测试隔离修复** —— `unittest discover` 从 `backend/` 起步会递归进 `app/` 包并提前导入 `app.config`，导致整个进程落到真实配置（insightface），使 `test_pets` 的 mock 引擎断言失败；已在各测试文件固定 `OPENSIGHT_CONFIG` 并新增 `backend/run_tests.py` 显式列模块，76 项单测全部通过
+- **Telegram 通道真实打通** —— 机器人 `@huzhao213_bot`，自动获取到用户会话 `lao chen`（`7511690448`），`POST /api/notifications/test?channel=telegram` 返回 `{"telegram":"ok"}`，测试消息实际送达
 - **宠物识别单测：7 项全部通过** —— 双引擎零依赖、按类型路由、向量空间隔离、宠物库/物种 API 往返、配置暴露双引擎、旧库自动补齐新列、**真实 ONNX 模型 embedding 集成测试**
 - **告警视频录制单测：4 项全部通过** —— 环形缓冲时间裁剪、帧数硬上限、同步产出可解析 MP4、异步录制回调回填事件
 - **ONVIF 地址组装单测：13 项全部通过** —— 凭据/端口组装、无凭据匿名、特殊字符 percent 编码与还原、地址内嵌端口不重复、完整 URL 透传、非法端口回退、非 ONVIF 类型原样保留、`rtsps://`/`rstps://` → `rtspx://` 归一化

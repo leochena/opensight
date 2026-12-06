@@ -99,3 +99,10 @@ export interface TelegramChat {
   name: string
   username: string
 }
+
+/** Telegram 机器人自己的身份，用于给出可点击的对话入口 */
+export interface TelegramBot {
+  id: string
+  username: string
+  name: string
+}

@@ -1,10 +1,18 @@
 """局域网扫描引擎单测（解析 + 本地回环探测，零外部依赖）。"""
+import os
 import socket
+import sys
+import tempfile
 import threading
 import unittest
 from unittest import mock
 
-from app.scan import ScanHit, hit_to_source, local_subnet, parse_targets, scan_network
+# 固定配置，避免 unittest discover 的导入顺序影响其他测试
+os.environ["OPENSIGHT_CONFIG"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_config.yaml")
+os.environ.setdefault("OPENSIGHT_DATA_DIR", tempfile.mkdtemp(prefix="opensight_scan_"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from app.scan import ScanHit, hit_to_source, local_subnet, parse_targets, scan_network  # noqa: E402
 
 
 class ParseTargetsTests(unittest.TestCase):

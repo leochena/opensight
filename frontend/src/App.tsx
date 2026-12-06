@@ -772,6 +772,7 @@ function SettingsPage() {
   const [result, setResult] = useState<Record<string, string>>({})
   const [loadErr, setLoadErr] = useState('')
   const [tgChats, setTgChats] = useState<any[]>([])
+  const [tgBot, setTgBot] = useState<{ id: string; username: string; name: string } | null>(null)
   const [tgHint, setTgHint] = useState('')
 
   const load = useCallback(() => {
@@ -833,9 +834,10 @@ function SettingsPage() {
     try {
       const r = await api.discoverTelegramChats(token)
       setTgChats(r.chats || [])
+      setTgBot(r.bot && r.bot.username ? r.bot : null)
       setTgHint(r.chats?.length ? `找到 ${r.chats.length} 个会话，点选即可填入` : '')
     } catch (e: any) {
-      setTgChats([])
+      setTgChats([]); setTgBot(null)
       setTgHint(e.message)
     } finally { setBusyFor('tg_discover', false) }
   }
@@ -911,6 +913,18 @@ function SettingsPage() {
                               <RefreshCw size={13} />{busy.tg_discover ? '查询中…' : '自动获取'}
                             </button>
                             {tgHint && <p className="muted small notif-hint">{tgHint}</p>}
+                            {tgBot && tgChats.length === 0 && !busy.tg_discover && (
+                              <p className="muted small notif-hint">
+                                还没找到会话。先在 Telegram 里打开{' '}
+                                <a href={`https://t.me/${tgBot.username}`} target="_blank" rel="noreferrer">@{tgBot.username}</a>
+                                ，点一下 <strong>Start</strong>（或随便发一条消息），再点一次「自动获取」。
+                              </p>
+                            )}
+                            {tgBot && String(cfg.chat_id || '').trim() === String(tgBot.id) && (
+                              <div className="error notif-hint">
+                                {cfg.chat_id} 是机器人自己的 ID，机器人不能给自己发消息。请清空这一栏，再用「自动获取」选你的会话。
+                              </div>
+                            )}
                             {tgChats.length > 0 && (
                               <div className="tg-chat-list">
                                 {tgChats.map(c => (
