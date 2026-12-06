@@ -28,7 +28,7 @@ class TelegramNotifier(BaseNotifier):
         self.api_base = str(self.cfg.get("api_base", "https://api.telegram.org")).rstrip("/")
 
     @property
-    def enabled(self) -> bool:
+    def credentials_ok(self) -> bool:
         return bool(self.token and self.chat_id)
 
     def _url(self, method: str) -> str:

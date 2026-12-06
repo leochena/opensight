@@ -28,7 +28,7 @@ class LocalBridgeNotifier(BaseNotifier):
         self.group_id = str(self.cfg.get("group_id", "")).strip()
 
     @property
-    def enabled(self) -> bool:
+    def credentials_ok(self) -> bool:
         if not self.url:
             return False
         if self.preset == "cqhttp":

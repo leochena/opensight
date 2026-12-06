@@ -19,7 +19,7 @@ class CustomBotNotifier(BaseNotifier):
         self.url = str(self.cfg.get("webhook_url", "")).strip()
 
     @property
-    def enabled(self) -> bool:
+    def credentials_ok(self) -> bool:
         return bool(self.url) and self.provider in {"wecom", "dingtalk", "feishu", "generic"}
 
     def _body(self, text: str) -> dict:

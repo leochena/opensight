@@ -1,4 +1,4 @@
-import type { Camera, Config, Gallery, OnvifDevice, Person, ScanDevice, ScanResult, SightEvent } from './types'
+import type { Camera, Config, Gallery, NotificationsResponse, OnvifDevice, Person, ScanDevice, ScanResult, SightEvent } from './types'
 
 const B = '/api'
 
@@ -72,6 +72,12 @@ export const api = {
     }),
   cleanup: () => req<any>('/events/cleanup', { method: 'POST' }),
   testNotifications: () => req<Record<string, string>>('/notifications/test', { method: 'POST' }),
+  getNotifications: () => req<NotificationsResponse>('/notifications'),
+  saveNotifications: (payload: Record<string, Record<string, any>>) =>
+    req<NotificationsResponse>('/notifications', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
   audit: () => req<any[]>('/audit'),
   purgeAll: () => req<any>('/privacy/purge-all?confirm=DELETE', { method: 'POST' }),
 

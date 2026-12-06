@@ -23,13 +23,19 @@
 
 ## 配置位置
 
-所有通道都在 `config/config.yaml` 的 `notifications:` 段。改完重启：
+**推荐：直接在 Web 界面配置。** 进入「合规与隐私 → 告警通道」，勾选通道开关、点「配置」填写参数、保存即生效，无需重启。密钥只存本机数据库，界面读取时脱敏显示（`••••••`），保存时留空表示不修改原密钥。
+
+界面配置保存在本地 SQLite（`app_settings` 表），优先级高于 `config/config.yaml`。这样设计是因为容器内 `config.yaml` 是只读挂载，无法从界面写回。
+
+**也可以改配置文件。** 所有通道也支持在 `config/config.yaml` 的 `notifications:` 段配置，作为初始值或批量部署方式，改完重启：
 
 ```bash
 docker compose restart api worker
 ```
 
-可在 Web 界面「合规与隐私 → 告警通道」查看已启用的通道名（不显示密钥），并点击「发送测试通知」验证。
+注意：`enabled: false` 的通道一律不会被启用（即使凭据已填写）；只有显式 `enabled: true` 或省略该字段（兼容老配置）时才按凭据是否完整判断。
+
+可在 Web 界面「合规与隐私 → 告警通道」查看已启用的通道名，并点击「发送测试通知」验证。
 
 也可以直接调用：
 
@@ -38,6 +44,15 @@ curl -X POST http://localhost:8080/api/notifications/test
 ```
 
 返回示例：`{"telegram": "ok", "local_bridge": "error: ..."}`。单个通道失败不影响其他通道，也不影响识别主流程。
+
+读取与修改配置（敏感字段脱敏）：
+
+```bash
+curl http://localhost:8080/api/notifications
+curl -X PUT http://localhost:8080/api/notifications \
+  -H "Content-Type: application/json" \
+  -d '{"telegram":{"enabled":true,"bot_token":"<token>","chat_id":"<chat_id>"}}'
+```
 
 ---
 

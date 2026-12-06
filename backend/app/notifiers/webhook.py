@@ -19,7 +19,7 @@ class WebhookNotifier(BaseNotifier):
         self.url = str(self.cfg.get("url", "") or self.cfg.get("webhook_url", "")).strip()
 
     @property
-    def enabled(self) -> bool:
+    def credentials_ok(self) -> bool:
         return bool(self.url)
 
     def send(self, msg: EventMessage) -> None:

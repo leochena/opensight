@@ -80,7 +80,8 @@ class EventOut(BaseModel):
 
 
 class EventUpdate(BaseModel):
-    status: str
+    # 仅允许三种复核状态，防止任意字符串写入数据库
+    status: str = "acknowledged"
     note: str = ""
 
 

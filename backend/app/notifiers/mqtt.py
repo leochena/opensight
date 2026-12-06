@@ -9,6 +9,7 @@ class MQTTNotifier(BaseNotifier):
 
     def __init__(self, cfg: dict | None = None) -> None:
         super().__init__(cfg)
+        # MQTT 保留原有语义：必须显式 enabled: true，缺字段视为未开启
         self.enabled_flag = bool(self.cfg.get("enabled"))
         self.host = str(self.cfg.get("host", "")).strip()
         self.port = int(self.cfg.get("port", 1883) or 1883)
@@ -18,7 +19,8 @@ class MQTTNotifier(BaseNotifier):
 
     @property
     def enabled(self) -> bool:
-        return self.enabled_flag and bool(self.host)
+        # 不走基类的"凭据齐全即启用"，MQTT 需要显式开启 + host
+        return bool(self.enabled_flag and self.host)
 
     def send(self, msg: EventMessage) -> None:
         import paho.mqtt.client as mqttc  # type: ignore

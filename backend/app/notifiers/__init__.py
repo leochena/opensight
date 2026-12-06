@@ -12,13 +12,24 @@
 - mqtt           MQTT 发布（需有 broker）
 """
 from .base import BaseNotifier, EventMessage
-from .dispatcher import build_notifiers, dispatch, dispatch_test, notifier_names
+from .dispatcher import (
+    CHANNEL_FIELDS,
+    build_notifiers,
+    dispatch,
+    dispatch_test,
+    notifier_names,
+    public_cfg,
+    update_cfg,
+)
 
 __all__ = [
     "BaseNotifier",
+    "CHANNEL_FIELDS",
     "EventMessage",
     "build_notifiers",
     "dispatch",
     "dispatch_test",
     "notifier_names",
+    "public_cfg",
+    "update_cfg",
 ]

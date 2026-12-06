@@ -159,5 +159,116 @@ class DispatcherTests(unittest.TestCase):
         self.assertIsInstance(result, dict)
 
 
+class EnabledSwitchTests(unittest.TestCase):
+    """enabled: false 必须被尊重（修复前只看凭据是否填写）。"""
+
+    def test_explicit_false_wins_over_credentials(self):
+        self.assertFalse(TelegramNotifier({
+            "enabled": False, "bot_token": "t", "chat_id": "c",
+        }).enabled)
+        self.assertFalse(WebhookNotifier({
+            "enabled": False, "url": "http://127.0.0.1:9/x",
+        }).enabled)
+        self.assertFalse(CustomBotNotifier({
+            "enabled": False, "provider": "wecom", "webhook_url": "http://x",
+        }).enabled)
+        self.assertFalse(LocalBridgeNotifier({
+            "enabled": False, "preset": "openclaw", "url": "http://127.0.0.1:5700",
+        }).enabled)
+
+    def test_true_and_missing_field_use_credentials(self):
+        # 显式开启 + 凭据齐全
+        self.assertTrue(TelegramNotifier({
+            "enabled": True, "bot_token": "t", "chat_id": "c",
+        }).enabled)
+        # 缺 enabled 字段：兼容老配置，按凭据推断
+        self.assertTrue(TelegramNotifier({"bot_token": "t", "chat_id": "c"}).enabled)
+        # 开启但凭据不全
+        self.assertFalse(TelegramNotifier({"enabled": True, "chat_id": "c"}).enabled)
+        self.assertTrue(LocalBridgeNotifier({
+            "enabled": True, "preset": "openclaw", "url": "http://x",
+        }).enabled)
+
+    def test_cqhttp_requires_target(self):
+        self.assertFalse(LocalBridgeNotifier({
+            "enabled": True, "preset": "cqhttp", "url": "http://127.0.0.1:5700",
+        }).enabled)
+        self.assertTrue(LocalBridgeNotifier({
+            "enabled": True, "preset": "cqhttp", "url": "http://127.0.0.1:5700",
+            "group_id": "123",
+        }).enabled)
+
+    def test_mqtt_requires_explicit_enable(self):
+        from app.notifiers.mqtt import MQTTNotifier
+        self.assertFalse(MQTTNotifier({"host": "h"}).enabled)
+        self.assertFalse(MQTTNotifier({"enabled": False, "host": "h"}).enabled)
+        self.assertTrue(MQTTNotifier({"enabled": True, "host": "h"}).enabled)
+
+
+class UiConfigTests(unittest.TestCase):
+    """界面配置读写：脱敏、掩码保留原密钥、合并更新。"""
+
+    def setUp(self):
+        from app.notifiers import dispatcher
+        self.dispatcher = dispatcher
+        self._orig_db = dispatcher._db_cfg
+        self._store: dict = {}
+        dispatcher._db_cfg = lambda: self._store.get("notifications")
+        dispatcher.save_notification_cfg = lambda cfg: self._store.update(
+            {"notifications": cfg}
+        )
+        self._orig_file = dispatcher._file_cfg
+        dispatcher._file_cfg = lambda: {
+            "telegram": {"enabled": False, "bot_token": "", "chat_id": "", "include_photo": True},
+            "mqtt": {"enabled": False, "host": "", "port": 1883, "topic": "opensight/events"},
+        }
+
+    def tearDown(self):
+        self.dispatcher._db_cfg = self._orig_db
+        self.dispatcher._file_cfg = self._orig_file
+
+    def test_public_cfg_masks_secrets(self):
+        self.dispatcher.update_cfg({
+            "telegram": {"enabled": True, "bot_token": "SECRET", "chat_id": "-100"},
+        })
+        pub = self.dispatcher.public_cfg()
+        self.assertEqual(pub["telegram"]["bot_token"], "••••••")
+        self.assertEqual(pub["telegram"]["chat_id"], "-100")
+        self.assertTrue(pub["telegram"]["enabled"])
+
+    def test_mask_or_empty_keeps_existing_secret(self):
+        self.dispatcher.update_cfg({
+            "telegram": {"enabled": True, "bot_token": "SECRET", "chat_id": "-100"},
+        })
+        self.dispatcher.update_cfg({
+            "telegram": {"enabled": True, "bot_token": "••••••", "chat_id": "-200"},
+        })
+        raw = self.dispatcher._notification_cfg()
+        self.assertEqual(raw["telegram"]["bot_token"], "SECRET")
+        self.assertEqual(raw["telegram"]["chat_id"], "-200")
+
+        self.dispatcher.update_cfg({"telegram": {"enabled": True, "bot_token": ""}})
+        self.assertEqual(self.dispatcher._notification_cfg()["telegram"]["bot_token"], "SECRET")
+
+    def test_update_only_touches_given_channel(self):
+        self.dispatcher.update_cfg({"webhook": {"enabled": True, "url": "http://x"}})
+        raw = self.dispatcher._notification_cfg()
+        self.assertTrue(raw["webhook"]["enabled"])
+        # telegram 保持初始的关闭状态
+        self.assertFalse(raw["telegram"]["enabled"])
+
+    def test_disabling_takes_effect_immediately(self):
+        self.dispatcher.update_cfg({"webhook": {"enabled": True, "url": "http://x"}})
+        self.assertIn("webhook", self.dispatcher.notifier_names())
+        self.dispatcher.update_cfg({"webhook": {"enabled": False}})
+        self.assertNotIn("webhook", self.dispatcher.notifier_names())
+
+    def test_port_coerced_to_int(self):
+        self.dispatcher.update_cfg({"mqtt": {"enabled": True, "host": "h", "port": "1884"}})
+        self.assertEqual(self.dispatcher._notification_cfg()["mqtt"]["port"], 1884)
+        self.dispatcher.update_cfg({"mqtt": {"enabled": True, "host": "h", "port": "abc"}})
+        self.assertEqual(self.dispatcher._notification_cfg()["mqtt"]["port"], 1883)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

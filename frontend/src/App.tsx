@@ -746,16 +746,61 @@ const NOTIFIER_LABELS: Record<string, string> = {
   mqtt: 'MQTT',
 }
 
+const NOTIFIER_HINTS: Record<string, string> = {
+  telegram: '向 @BotFather 申请 bot_token，把机器人拉进群或私聊后获取 chat_id。全部出站，无需域名。',
+  custom_bot: '在企业微信 / 钉钉 / 飞书群设置里复制群机器人 Webhook URL 粘贴即可。',
+  local_bridge: '机器人本体跑在本机并连平台，互照 只 POST 到本机地址。cqhttp 需填 QQ 号或群号。',
+  webhook: '接收方需公网可达；填 127.0.0.1 则完全本地，也不需要域名。',
+  mqtt: '需要已有 broker；topic 留空用默认 opensight/events。',
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  bot_token: 'Bot Token', chat_id: 'Chat ID', include_photo: '附带命中快照',
+  provider: '平台', webhook_url: 'Webhook URL',
+  preset: '协议', url: '地址', user_id: 'QQ 号（私聊）', group_id: '群号（优先）',
+  host: 'Broker 地址', port: '端口', topic: '主题', username: '用户名', password: '密码',
+}
+
 function Privacy() {
   const [audit, setAudit] = useState<any[]>([])
   const [msg, setMsg] = useState('')
   const [config, setConfig] = useState<Config | null>(null)
   const [notifiers, setNotifiers] = useState<string[]>([])
   const [testResult, setTestResult] = useState<Record<string, string>>({})
+  const [channels, setChannels] = useState<Record<string, Record<string, any>>>({})
+  const [fields, setFields] = useState<Record<string, Record<string, boolean>>>({})
+  const [open, setOpen] = useState<string>('')
+  const [saving, setSaving] = useState(false)
+  const [saveMsg, setSaveMsg] = useState('')
+  const [saveErr, setSaveErr] = useState('')
+
+  const loadNotifications = useCallback(() => {
+    api.getNotifications().then(r => {
+      setChannels(r.channels); setFields(r.fields); setNotifiers(r.active || [])
+    }).catch(() => {})
+  }, [])
+
   useEffect(() => {
     api.audit().then(setAudit).catch(() => {})
-    api.config().then(c => { setConfig(c); setNotifiers(c.notifiers || []) }).catch(() => {})
-  }, [])
+    api.config().then(setConfig).catch(() => {})
+    loadNotifications()
+  }, [loadNotifications])
+
+  const setField = (ch: string, field: string, value: any) => {
+    setChannels(prev => ({ ...prev, [ch]: { ...(prev[ch] || {}), [field]: value } }))
+    setSaveMsg(''); setSaveErr('')
+  }
+
+  const saveChannel = async (ch: string) => {
+    setSaving(true); setSaveMsg(''); setSaveErr('')
+    try {
+      const r = await api.saveNotifications({ [ch]: channels[ch] || {} })
+      setChannels(r.channels); setNotifiers(r.active || [])
+      setSaveMsg(`${NOTIFIER_LABELS[ch]?.split('（')[0] || ch} 已保存并生效`)
+    } catch (e: any) {
+      setSaveErr('保存失败：' + e.message)
+    } finally { setSaving(false) }
+  }
 
   const sendTest = () => {
     setTestResult({})
@@ -791,17 +836,74 @@ function Privacy() {
       </div>
       <div className="card">
         <h3>告警通道</h3>
-        <p className="muted small">通道在 <code>config/config.yaml</code> 的 <code>notifications</code> 段配置，密钥不会显示在界面上。除 Webhook 外均由本机主动连出，不需要域名或内网穿透。</p>
-        {notifiers.length === 0 ? (
-          <p className="muted">当前未启用任何告警通道，命中只会在“事件记录”页显示。配置方法见 docs/NOTIFICATIONS.md。</p>
-        ) : (
-          <ul className="principles">
-            {notifiers.map(n => <li key={n}><strong>{n}</strong> — {NOTIFIER_LABELS[n] || '自定义通道'}</li>)}
-          </ul>
-        )}
+        <p className="muted small">在这里直接填写并启用通道，保存后立即生效，密钥只存本机、不回显。除传统 Webhook 外均由本机主动连出，不需要域名或内网穿透。</p>
+        <div className="notif-list">
+          {Object.keys(fields).map(ch => {
+            const cfg = channels[ch] || {}
+            const on = !!cfg.enabled
+            const expanded = open === ch
+            return (
+              <div className={`notif-item ${on ? 'on' : ''}`} key={ch}>
+                <div className="notif-head">
+                  <label className="chk notif-switch">
+                    <input type="checkbox" checked={on} onChange={e => setField(ch, 'enabled', e.target.checked)} />
+                    <strong>{NOTIFIER_LABELS[ch]?.split('（')[0] || ch}</strong>
+                  </label>
+                  <span className={`status ${on ? 'on' : 'off'}`}>{on ? '已启用' : '未启用'}</span>
+                  <button className="btn sm" onClick={() => setOpen(expanded ? '' : ch)}>{expanded ? '收起' : '配置'}</button>
+                </div>
+                <p className="muted small notif-hint">{NOTIFIER_HINTS[ch]}</p>
+                {expanded && (
+                  <div className="notif-body">
+                    {Object.entries(fields[ch] || {}).map(([f, secret]) => {
+                      const label = FIELD_LABELS[f] || f
+                      if (f === 'include_photo') {
+                        return (
+                          <label className="chk notif-chk" key={f}>
+                            <input type="checkbox" checked={cfg[f] !== false} onChange={e => setField(ch, f, e.target.checked)} />
+                            <span>{label}</span>
+                          </label>
+                        )
+                      }
+                      if (f === 'provider' || f === 'preset') {
+                        const opts = f === 'provider'
+                          ? [['wecom', '企业微信'], ['dingtalk', '钉钉'], ['feishu', '飞书'], ['generic', '通用 JSON']]
+                          : [['openclaw', 'OpenClaw'], ['cqhttp', 'go-cqhttp / NapCat / Lagrange'], ['generic', '通用 JSON']]
+                        return (
+                          <label key={f}>{label}
+                            <select value={cfg[f] ?? opts[0][0]} onChange={e => setField(ch, f, e.target.value)}>
+                              {opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                            </select>
+                          </label>
+                        )
+                      }
+                      return (
+                        <label key={f}>{label}
+                          <input
+                            type={secret ? 'password' : 'text'}
+                            value={cfg[f] ?? ''}
+                            autoComplete="new-password"
+                            placeholder={secret ? '留空表示不修改原密钥' : ''}
+                            onChange={e => setField(ch, f, e.target.value)}
+                          />
+                        </label>
+                      )
+                    })}
+                    <div className="form-actions">
+                      <button className="btn primary" onClick={() => saveChannel(ch)} disabled={saving}>{saving ? '保存中…' : '保存'}</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        {saveMsg && <div className="ok-msg">{saveMsg}</div>}
+        {saveErr && <div className="error">{saveErr}</div>}
         <div className="form-actions">
           <button className="btn" onClick={sendTest} disabled={notifiers.length === 0}><Bell size={15} />发送测试通知</button>
         </div>
+        {notifiers.length === 0 && <p className="muted small">当前未启用任何通道，命中只会在"事件记录"页显示。勾选通道开关并保存即可启用。</p>}
         {Object.keys(testResult).length > 0 && (
           <div className="ok-msg">
             {Object.entries(testResult).map(([k, v]) => <div key={k}><code>{k}</code>：{v}</div>)}

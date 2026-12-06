@@ -80,3 +80,14 @@ export interface Config {
   pet_engine: string
   notifiers: string[]
 }
+
+/** 告警通道配置：通道名 -> 字段键值（敏感字段已脱敏） */
+export type NotificationChannels = Record<string, Record<string, any>>
+
+export interface NotificationsResponse {
+  channels: NotificationChannels
+  /** 通道名 -> 字段名 -> 是否敏感字段 */
+  fields: Record<string, Record<string, boolean>>
+  /** 当前实际启用的通道名 */
+  active: string[]
+}

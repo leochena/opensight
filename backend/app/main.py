@@ -20,7 +20,7 @@ from . import gallery, models, schemas
 from .config import settings
 from .database import SessionLocal, init_db
 from .events import cleanup as cleanup_events
-from .notifiers import dispatch_test, notifier_names
+from .notifiers import CHANNEL_FIELDS, dispatch_test, notifier_names, public_cfg, update_cfg
 from .onvif import build_source_for_camera
 from .recognition import engine, pet_engine
 from .scan import hit_to_source, local_subnet, scan_network
@@ -261,13 +261,20 @@ def toggle_camera(cid: int):
             raise HTTPException(404)
         c.enabled = 0 if c.enabled else 1
         db.commit()
+        # 暂停的摄像头不应继续占用 go2rtc 流；恢复时重新挂上
+        sync_go2rtc(db)
+        audit(db, "camera.toggle", f"{c.name} -> {'enabled' if c.enabled else 'paused'}")
+        db.commit()
         return {"enabled": bool(c.enabled)}
     finally:
         db.close()
 
 
 def sync_go2rtc(db: Session) -> None:
-    """把摄像头写入 go2rtc 的 streams 配置（本地挂载文件）。"""
+    """把摄像头写入 go2rtc 的 streams 配置（本地挂载文件）。
+
+    只同步已启用的摄像头：暂停的摄像头不写入，避免继续占用流资源。
+    """
     path = os.getenv("OPENSIGHT_GO2RTC_CONFIG", "/config/go2rtc.yaml")
     if not os.path.exists(os.path.dirname(path)):
         return
@@ -284,7 +291,7 @@ def sync_go2rtc(db: Session) -> None:
             streams = {}
             cfg["streams"] = streams
         streams.clear()
-        for c in db.query(models.Camera).all():
+        for c in db.query(models.Camera).filter(models.Camera.enabled == 1).all():
             key = f"cam_{c.id}"
             streams[key] = c.source
         with open(path, "w", encoding="utf-8") as f:
@@ -454,6 +461,8 @@ def list_events(limit: int = 100, status: str = ""):
 
 @app.post("/api/events/{eid}/status")
 def update_event_status(eid: int, payload: schemas.EventUpdate):
+    if payload.status not in ("candidate", "acknowledged", "dismissed"):
+        raise HTTPException(400, "status 仅支持 candidate / acknowledged / dismissed")
     db = SessionLocal()
     try:
         e = db.query(models.Event).filter(models.Event.id == eid).first()
@@ -461,8 +470,9 @@ def update_event_status(eid: int, payload: schemas.EventUpdate):
             raise HTTPException(404)
         e.status = payload.status
         e.note = payload.note
+        audit(db, "event.status", f"{eid} -> {payload.status}")
         db.commit()
-        return {"ok": True}
+        return {"ok": True, "status": e.status}
     finally:
         db.close()
 
@@ -471,6 +481,42 @@ def update_event_status(eid: int, payload: schemas.EventUpdate):
 def test_notifications():
     """向所有已启用通道发送一条测试消息，用于验证配置。"""
     return dispatch_test()
+
+
+@app.get("/api/notifications")
+def get_notifications():
+    """返回各告警通道配置（敏感字段脱敏）与字段定义，供界面渲染表单。"""
+    return {
+        "channels": public_cfg(),
+        "fields": CHANNEL_FIELDS,
+        "active": notifier_names(),
+    }
+
+
+@app.put("/api/notifications")
+def put_notifications(payload: dict):
+    """保存界面提交的告警通道配置（写入本地数据库，立即生效）。
+
+    payload 形如 {"telegram": {"enabled": true, "bot_token": "...", "chat_id": "..."}}
+    敏感字段传空串或掩码表示"不修改原值"。
+    """
+    if not isinstance(payload, dict):
+        raise HTTPException(400, "请求体应为各通道配置对象")
+    unknown = [k for k in payload if k not in CHANNEL_FIELDS]
+    if unknown:
+        raise HTTPException(400, f"未知通道: {', '.join(unknown)}")
+    update_cfg(payload)
+    db = SessionLocal()
+    try:
+        audit(db, "notifications.update", ", ".join(sorted(payload.keys())))
+        db.commit()
+    finally:
+        db.close()
+    return {
+        "ok": True,
+        "channels": public_cfg(),
+        "active": notifier_names(),
+    }
 
 
 @app.post("/api/events/cleanup")

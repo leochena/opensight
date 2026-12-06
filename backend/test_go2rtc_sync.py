@@ -12,6 +12,10 @@ class FakeQuery:
     def __init__(self, rows):
         self._rows = rows
 
+    def filter(self, *args, **kwargs):
+        # 兼容 sync_go2rtc 里的 enabled == 1 过滤条件
+        return FakeQuery([r for r in self._rows if getattr(r, "enabled", 1) == 1])
+
     def all(self):
         return self._rows
 
@@ -25,9 +29,10 @@ class FakeDB:
 
 
 class Cam:
-    def __init__(self, cid, source):
+    def __init__(self, cid, source, enabled=1):
         self.id = cid
         self.source = source
+        self.enabled = enabled
 
 
 class SyncGo2rtcTests(unittest.TestCase):
@@ -75,6 +80,21 @@ class SyncGo2rtcTests(unittest.TestCase):
         with open(self.path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
         self.assertEqual(cfg["streams"], {"cam_1": "new"})
+
+    def test_paused_camera_not_synced(self):
+        """暂停的摄像头不应继续占用 go2rtc 流（修复前 toggle 不同步且全部写入）。"""
+        with open(self.path, "w", encoding="utf-8") as f:
+            yaml.safe_dump({"streams": {"cam_2": "stale"}}, f)
+        sync_go2rtc(FakeDB([Cam(1, "on", enabled=1), Cam(2, "off", enabled=0)]))
+        with open(self.path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+        self.assertEqual(cfg["streams"], {"cam_1": "on"})
+
+    def test_resumed_camera_synced_back(self):
+        sync_go2rtc(FakeDB([Cam(1, "on", enabled=1)]))
+        with open(self.path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f)
+        self.assertEqual(cfg["streams"], {"cam_1": "on"})
 
 
 if __name__ == "__main__":

@@ -74,3 +74,17 @@ class AuditLog(Base):
     action = Column(String(100), nullable=False)
     detail = Column(Text, default="")
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class AppSetting(Base):
+    """运行期可改的配置项（键值对，值为 JSON 文本）。
+
+    目前用于告警通道配置：容器内 config.yaml 是只读挂载，无法从界面写回，
+    因此以 config.yaml 作为初始值，界面保存后覆盖存到此处。
+    """
+
+    __tablename__ = "app_settings"
+    id = Column(Integer, primary_key=True, index=True)
+    key = Column(String(100), nullable=False, unique=True, index=True)
+    value = Column(Text, default="")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

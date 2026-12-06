@@ -72,16 +72,29 @@ class EventMessage:
 
 
 class BaseNotifier:
-    """所有通知器的接口。enabled 为 False 时分发器会跳过。"""
+    """所有通知器的接口。enabled 为 False 时分发器会跳过。
+
+    启用判定分两层：
+    1. 配置里的 enabled 显式为 False 时，一律不启用（即使凭据齐全）；
+    2. 否则由各子类的 credentials_ok 判断凭据是否完整。
+    配置未写 enabled 字段时按旧行为处理（凭据齐全即启用），兼容老配置。
+    """
 
     name = "base"
 
     def __init__(self, cfg: dict | None = None) -> None:
         self.cfg = cfg or {}
+        # 显式关闭优先；缺字段视为"未设置"，走凭据推断
+        self.switched_on = self.cfg.get("enabled", None) is not False
+
+    @property
+    def credentials_ok(self) -> bool:
+        """凭据是否完整可用；子类覆盖。"""
+        return False
 
     @property
     def enabled(self) -> bool:
-        return False
+        return self.switched_on and self.credentials_ok
 
     def send(self, msg: EventMessage) -> None:
         raise NotImplementedError

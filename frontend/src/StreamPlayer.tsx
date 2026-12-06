@@ -12,6 +12,8 @@ export default function StreamPlayer({ stream, enabled }: { stream: string; enab
     let pc: RTCPeerConnection | null = null
     let ws: WebSocket | null = null
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+    let attempts = 0
+    const MAX_ATTEMPTS = 8
 
     const start = async () => {
       setStatus('connecting')
@@ -42,8 +44,10 @@ export default function StreamPlayer({ stream, enabled }: { stream: string; enab
         }
         pc.onconnectionstatechange = () => {
           if (disposed || !pc) return
-          if (pc.connectionState === 'connected') setStatus('playing')
-          else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+          if (pc.connectionState === 'connected') {
+            attempts = 0  // 连上后重置退避
+            setStatus('playing')
+          } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
             setStatus('error')
             setError('连接中断，正在重试…')
             scheduleReconnect()
@@ -87,10 +91,11 @@ export default function StreamPlayer({ stream, enabled }: { stream: string; enab
           if (disposed) return
           setStatus('error')
           setError('信令连接失败，请确认 go2rtc 正常')
-          scheduleReconnect()
         }
         ws.onclose = () => {
-          if (!disposed) scheduleReconnect()
+          // 主动 cleanup 造成的关闭不重连，只处理意外断开
+          if (disposed || !ws) return
+          scheduleReconnect()
         }
       } catch (e: any) {
         setStatus('error')
@@ -100,11 +105,20 @@ export default function StreamPlayer({ stream, enabled }: { stream: string; enab
 
     const scheduleReconnect = () => {
       if (disposed || reconnectTimer) return
+      if (attempts >= MAX_ATTEMPTS) {
+        // 停止无限重连，避免 go2rtc 不可用时持续打请求
+        setStatus('error')
+        setError('预览不可用：多次重连失败，请检查摄像头与 go2rtc 服务后刷新页面')
+        return
+      }
+      attempts += 1
+      // 指数退避：3s、6s、12s…上限 30s
+      const delay = Math.min(3000 * Math.pow(2, attempts - 1), 30000)
       reconnectTimer = setTimeout(() => {
         reconnectTimer = null
         cleanup()
         start()
-      }, 3000)
+      }, delay)
     }
 
     const cleanup = () => {
