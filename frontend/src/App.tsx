@@ -132,6 +132,52 @@ const GUIDE_ITEMS = [
   },
 ]
 
+const PET_ICONS: Record<string, any> = {
+  lostpet: PawPrint,
+  petcare: Search,
+}
+
+const PET_ITEMS = [
+  {
+    key: 'lostpet',
+    title: '寻宠辅助（走失找回）',
+    subtitle: '猫 / 狗走失 · 社区协查 · 摄像头辅助提醒',
+    tone: 'teal',
+    intro: '宠物走失没有"官方数据库"可查，关键在于"尽快在周边扩散 + 让摄像头帮你盯着"。本项目能做的部分是后者：把宠物照片建成库，出现在画面里时提醒你去看一眼。',
+    steps: [
+      '先在走失点周边细致搜一遍：多数猫狗会躲在附近车底、楼道、灌木丛、杂物间，带上它熟悉的食物、玩具或垫子气味，夜间用手电照眼睛反光更容易发现。',
+      '立刻在本地渠道扩散：小区业主群 / 物业、周边宠物医院与宠物店、当地流浪动物救助站与领养平台、同城信息平台。写清丢失时间地点、清晰照片、特征（毛色/体型/是否绝育/有无项圈）与联系方式。',
+      '在「比对库」新建「宠物」库上传照片（可记物种 / 品种），再到「实时预览」接入小区门口、单元门、店铺门口的摄像头；命中只是提示，必须人工到场确认。',
+      '请物业、保洁、保安留意；涉及犬只管理、捕捉或无害化处理时，联系当地城管 / 农业农村等主管部门咨询，各地规定不同，不要自行处置。',
+    ],
+    links: [
+      { label: '去建宠物库', tab: 'galleries' as Tab, desc: '上传你家宠物的清晰照片，可记物种与品种' },
+      { label: '去接门口摄像头', tab: 'dashboard' as Tab, desc: 'USB / RTSP / ONVIF / 局域网扫描均可' },
+      { label: '配置走失提醒', tab: 'settings' as Tab, desc: 'Telegram 等通道，不需要公网域名' },
+    ],
+    note: '识别结果仅为"画面里出现了相似的它"，不是身份认定。切勿据此捕捉、驱赶或伤害动物，也不要用来跟踪他人宠物。发布寻宠信息时不要写出自家门牌号，警惕预付费的"寻宠侦探"骗局。',
+  },
+  {
+    key: 'petcare',
+    title: '宠物日常看护与出入提醒',
+    subtitle: '自家猫狗 · 寄养 / 宠物店登记 · 围栏与门口',
+    tone: 'orange',
+    intro: '不丢也可能用得上：想知道它什么时候溜出门、谁把它放出去的、寄养期间有没有跑出围栏，都可以靠宠物库 + 摄像头提醒。',
+    steps: [
+      '建库时把猫狗分开（不同库），同一只宠物多角度各传几张（正脸、侧面、不同光线下），识别会更稳。',
+      '把摄像头对准门口、围栏缺口、猫砂盆 / 狗窝周边等关键位置；一路摄像头可以同时识别人和宠物，互不混比。',
+      '命中后到「事件记录」查看快照与前后各 5 秒的告警视频片段，方便回看它是怎么出去的；需要即时提醒就在「设置」里配好告警通道。',
+      '寄养 / 宠物店场景：只登记主人同意的宠物，店内张贴告知；不要把识别结果当作品种纯度鉴定或健康判断依据。',
+    ],
+    links: [
+      { label: '去建宠物库', tab: 'galleries' as Tab, desc: '猫狗分开建库，同一只多传几张' },
+      { label: '查看事件与告警视频', tab: 'events' as Tab, desc: '命中自动存快照与前后 5 秒 MP4' },
+      { label: '配置告警通道', tab: 'settings' as Tab, desc: 'Telegram / 企微 / 钉钉 / 飞书 / Webhook / MQTT' },
+    ],
+    note: '不要把宠物识别用于监控邻居或他人宠物，也不要把事件记录公开传播。宠物特征向量与照片都只存在你本机，可在「合规与隐私」一键清除。',
+  },
+]
+
 const SCENE_ICONS: Record<string, any> = {
   shop: Store,
   property: Building2,
@@ -153,6 +199,7 @@ const SCENE_ITEMS = [
     links: [
       { label: '去建熟客 / 员工库', tab: 'galleries' as Tab, desc: '只导入已取得同意的照片' },
       { label: '去添加店铺摄像头', tab: 'dashboard' as Tab, desc: 'USB / RTSP / ONVIF 均可接入' },
+      { label: '配置告警通道', tab: 'settings' as Tab, desc: '命中后推到 Telegram / 企微 / 钉钉等，不需要域名' },
       { label: '查看合规告知要求', tab: 'privacy' as Tab, desc: '显著标识、审计日志、数据清除' },
     ],
     note: '不要在顾客不知情时采集人脸；不要把识别结果当作身份认定或纠纷证据。建议设置较短留存期，定期清理过期事件。',
@@ -172,6 +219,7 @@ const SCENE_ITEMS = [
     links: [
       { label: '去建住户 / 员工库', tab: 'galleries' as Tab, desc: '经授权后再导入照片' },
       { label: '去添加出入口摄像头', tab: 'dashboard' as Tab, desc: '支持局域网扫描批量添加' },
+      { label: '配置告警通道', tab: 'settings' as Tab, desc: '命中推给值班人员，不需要公网域名' },
       { label: '查看审计与数据清除', tab: 'privacy' as Tab, desc: '操作留痕，可一键清除本地数据' },
     ],
     note: '公共区域安装人脸采集设备须为维护公共安全所必需并设显著标识；人脸信息原则上存于设备内、不得联网外传。不得用于追踪业主行踪或作为纠纷证据。',
@@ -221,7 +269,7 @@ function Guide({ onEnter, onNavigate }: { onEnter: () => void; onNavigate: (t: T
       <div className="page-head">
         <div>
           <h1>使用引导</h1>
-          <p className="muted">本地辅助识别工具。寻人 / 走失 / 追逃请走官方渠道；小铺与物业按下方场景配置。</p>
+          <p className="muted">本地辅助识别工具。寻人 / 走失 / 追逃请走官方渠道；寻宠与宠物看护按下方步骤配置；小铺与物业按场景配置。</p>
         </div>
         <button className="btn primary" onClick={onEnter}>进入控制台 <ArrowRight size={16} /></button>
       </div>
@@ -230,7 +278,7 @@ function Guide({ onEnter, onNavigate }: { onEnter: () => void; onNavigate: (t: T
         <Compass size={26} />
         <div>
           <strong>先确认用途，再导入照片</strong>
-          <p>只对本人或已取得授权的人员照片建库。识别结果仅供人工复核，不作为身份认定或执法依据；发现违法犯罪线索请直接拨打 110。</p>
+          <p>只对本人或已取得授权的人员、你自己或有权处理的宠物照片建库。识别结果仅供人工复核，不作为身份认定或执法依据；发现违法犯罪线索请直接拨打 110。</p>
         </div>
       </div>
 
@@ -243,7 +291,15 @@ function Guide({ onEnter, onNavigate }: { onEnter: () => void; onNavigate: (t: T
       </div>
 
       <div className="guide-section">
-        <h2 className="guide-section-title"><span className="guide-section-num">02</span>场所适用场景</h2>
+        <h2 className="guide-section-title"><span className="guide-section-num">02</span>寻宠与宠物看护</h2>
+        <p className="muted small guide-section-desc">宠物没有官方数据库可查，靠"周边扩散 + 摄像头提醒"。点击卡片内入口可直接去建宠物库、接摄像头、配提醒。</p>
+        <div className="guide-grid">
+          {PET_ITEMS.map(item => renderCard(item, PET_ICONS[item.key]))}
+        </div>
+      </div>
+
+      <div className="guide-section">
+        <h2 className="guide-section-title"><span className="guide-section-num">03</span>场所适用场景</h2>
         <p className="muted small guide-section-desc">街边小铺、物业中心等自有场所的本地辅助提醒。点击卡片内入口可直接跳转配置。</p>
         <div className="guide-grid">
           {SCENE_ITEMS.map(item => renderCard(item, SCENE_ICONS[item.key]))}

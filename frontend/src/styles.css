@@ -37,8 +37,12 @@ nav{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .guide-card.red{border-top-color:var(--danger)}
 .guide-card.blue{border-top-color:#3a6ea5}
 .guide-card.purple{border-top-color:#6f5aa8}
+.guide-card.teal{border-top-color:#0f8a8a}
+.guide-card.orange{border-top-color:#c2661a}
 .guide-card.blue .guide-icon{background:#eaf1f9;color:#3a6ea5}
 .guide-card.purple .guide-icon{background:#f0ecf8;color:#6f5aa8}
+.guide-card.teal .guide-icon{background:#e4f4f3;color:#0f8a8a}
+.guide-card.orange .guide-icon{background:#fbf0e4;color:#c2661a}
 .guide-section{margin-bottom:26px}
 .guide-section-title{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:17px}
 .guide-section-num{font-size:12px;color:var(--brand);background:var(--brand-soft);padding:3px 8px;border-radius:6px;letter-spacing:.05em}
