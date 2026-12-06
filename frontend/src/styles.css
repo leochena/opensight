@@ -25,6 +25,36 @@ nav{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .notice-banner{display:flex;align-items:center;gap:9px;background:var(--amber-soft);color:#8a5a12;border:1px solid #f0dcb8;padding:9px 14px;border-radius:9px;font-size:12.5px;margin-bottom:22px}
 .page-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:16px}
 .page-head h1{font-size:23px;margin:0 0 3px}
+/* 使用引导 */
+.guide-hero{display:flex;gap:14px;align-items:flex-start;background:var(--brand-soft);border:1px solid #cfe3dc;color:var(--brand2);border-radius:12px;padding:16px 18px;margin-bottom:18px}
+.guide-hero svg{flex:none;margin-top:2px}
+.guide-hero strong{display:block;font-size:14px;margin-bottom:4px}
+.guide-hero p{margin:0;font-size:12.5px;line-height:1.7}
+.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.guide-card{background:#fff;border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:13px;padding:18px;box-shadow:var(--shadow)}
+.guide-card.amber{border-top-color:var(--amber)}
+.guide-card.red{border-top-color:var(--danger)}
+.guide-card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.guide-icon{width:40px;height:40px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;flex:none}
+.guide-card.amber .guide-icon{background:var(--amber-soft);color:var(--amber)}
+.guide-card.red .guide-icon{background:var(--danger-soft);color:var(--danger)}
+.guide-card-head h2{margin:0;font-size:16px}
+.guide-card-head p{margin:2px 0 0}
+.guide-intro{font-size:12.5px;color:#48525f;margin:0 0 14px;line-height:1.7}
+.guide-label{font-size:11.5px;font-weight:700;color:var(--sub);letter-spacing:.04em;margin:14px 0 8px}
+.guide-steps{margin:0;padding-left:18px;color:#48525f;font-size:12.5px;line-height:1.7}
+.guide-steps li{margin-bottom:7px}
+.guide-links{display:flex;flex-direction:column;gap:7px}
+.guide-link{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);background:#f8fafc}
+.guide-link:hover{border-color:var(--brand);background:var(--brand-soft)}
+.guide-link strong{display:block;font-size:12.5px}
+.guide-link small{display:block;font-size:11px;line-height:1.5}
+.guide-link svg{flex:none;color:var(--sub)}
+.guide-note{display:flex;gap:7px;align-items:flex-start;margin-top:14px;background:var(--amber-soft);color:#7d5310;border-radius:8px;padding:9px 11px;font-size:11.5px;line-height:1.6}
+.guide-card.red .guide-note{background:var(--danger-soft);color:var(--danger)}
+.guide-note svg{flex:none;margin-top:2px}
+.guide-disclaimer{display:flex;gap:9px;align-items:flex-start;margin-top:18px;background:var(--danger-soft);color:var(--danger);border:1px solid #f0d2d0;border-radius:10px;padding:12px 14px;font-size:12.5px}
+.guide-disclaimer svg{flex:none;margin-top:2px}
 .muted{color:var(--sub)}.small{font-size:12px}.warn-note{color:var(--amber)}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:20px 22px;box-shadow:var(--shadow);margin-bottom:18px}
 .card h3{margin:0 0 14px;font-size:15px}

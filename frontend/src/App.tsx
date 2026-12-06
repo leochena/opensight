@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download } from 'lucide-react'
+import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight } from 'lucide-react'
 import { api } from './api'
 import StreamPlayer from './StreamPlayer'
 import type { Camera, Config, Gallery, OnvifDevice, ScanDevice, SightEvent } from './types'
 
-type Tab = 'dashboard' | 'galleries' | 'events' | 'privacy'
+type Tab = 'guide' | 'dashboard' | 'galleries' | 'events' | 'privacy'
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('dashboard')
+  const [tab, setTab] = useState<Tab>('guide')
   const [config, setConfig] = useState<Config | null>(null)
   const [online, setOnline] = useState(false)
 
@@ -31,6 +31,7 @@ export default function App() {
           </div>
         </div>
         <nav>
+          <NavItem active={tab === 'guide'} onClick={() => setTab('guide')} icon={<Compass size={18} />} label="使用引导" />
           <NavItem active={tab === 'dashboard'} onClick={() => setTab('dashboard')} icon={<CameraIcon size={18} />} label="实时预览" />
           <NavItem active={tab === 'galleries'} onClick={() => setTab('galleries')} icon={<Images size={18} />} label="比对库" />
           <NavItem active={tab === 'events'} onClick={() => setTab('events')} icon={<Bell size={18} />} label="事件记录" />
@@ -48,6 +49,7 @@ export default function App() {
           <AlertTriangle size={16} />
           <span>{config?.notice_text || 'AI 辅助识别区域 · 结果仅供人工复核，不作为身份认定'}</span>
         </div>
+        {tab === 'guide' && <Guide onEnter={() => setTab('dashboard')} />}
         {tab === 'dashboard' && <Dashboard />}
         {tab === 'galleries' && <Galleries />}
         {tab === 'events' && <Events />}
@@ -59,6 +61,134 @@ export default function App() {
 
 function NavItem({ active, onClick, icon, label }: any) {
   return <button className={`nav-item ${active ? 'active' : ''}`} onClick={onClick}>{icon}<span>{label}</span></button>
+}
+
+/* ---------------- 使用引导 ---------------- */
+const GUIDE_ICONS: Record<string, any> = {
+  family: HeartHandshake,
+  missing: Users,
+  wanted: Landmark,
+}
+
+const GUIDE_ITEMS = [
+  {
+    key: 'family',
+    title: '寻亲辅助',
+    subtitle: '流浪受助人员 / 失散家人寻亲',
+    tone: 'green',
+    intro: '通过民政部门与公益组织运营的官方平台发布、查询寻亲信息；这些平台免费提供网页查询，不向公众开放数据接口。',
+    steps: [
+      '发现疑似走失或流浪人员，先拨打 110 或联系当地救助管理站，由警方 / 救助机构依法登记、采集信息。',
+      '在「全国救助寻亲网」按地区、体貌特征查询寻亲公告；平台提供站内人脸比对，可上传走失亲人照片，仅在官方站内使用。',
+      '在「宝贝回家」等公益寻人平台登记寻亲信息，志愿者会协助核实与扩散。',
+      '发现疑似线索时，直接联系发布公告的救助管理机构或警方确认，不要自行带走、控制或处置相关人员。',
+    ],
+    links: [
+      { label: '全国救助寻亲网（民政部）', url: 'https://www.mca.gov.cn/lljz/', desc: '流浪乞讨受助人员寻亲公告与站内人脸比对' },
+      { label: '宝贝回家寻子网', url: 'https://www.baobeihuijia.com/', desc: '公益寻人平台，志愿者协助核实扩散' },
+      { label: '民政部官网', url: 'https://www.mca.gov.cn/', desc: '救助管理政策与地方救助站信息' },
+    ],
+    note: '寻亲公告由各地救助管理机构发布。官方平台禁止未经书面同意复制、修改、传播公告内容；本页只做链接导航，不落地任何照片或公告数据。',
+  },
+  {
+    key: 'missing',
+    title: '防走失',
+    subtitle: '老人 / 儿童 / 认知障碍人士',
+    tone: 'amber',
+    intro: '走失报案不需要等待 24 小时。发现人员失踪应立即报警，儿童失踪可同时借助公安部「团圆」系统的紧急推送机制。',
+    steps: [
+      '立即拨打 110 报案，提供走失时间、地点、体貌特征、随身物品及近期清晰正面照。',
+      '联系当地派出所、救助站、物业与亲属，分头在走失地点周边查找；监控录像请由警方依法调取。',
+      '日常预防：给老人儿童准备联系卡或定位设备，约定走散集合点，为认知障碍人士佩戴防走失标识。',
+      '如家中有已授权人员，可在本项目建立「家人」比对库用于看护场景的辅助提醒；命中仅为提示，必须人工确认，不得用于秘密监控或限制他人自由。',
+    ],
+    links: [
+      { label: '报警举报电话 110', url: 'tel:110', desc: '失踪、走失与违法线索请第一时间报警' },
+      { label: '公安部官网（团圆系统相关发布）', url: 'https://www.mps.gov.cn/', desc: '儿童失踪信息紧急发布平台由公安部推出' },
+      { label: '全国救助寻亲网', url: 'https://www.mca.gov.cn/lljz/', desc: '走失人员可能进入救助管理站时可查询' },
+    ],
+    note: '「团圆」系统按失踪事件向周边人群推送，不提供历史查询库。不要相信任何声称能查「全国失踪儿童数据库」的商业服务。',
+  },
+  {
+    key: 'wanted',
+    title: '网上追逃信息（官方渠道）',
+    subtitle: '仅查看公安机关公开发布的通缉令',
+    tone: 'red',
+    intro: '完整在逃人员信息系统属于公安内网数据，不向社会开放。公众可查阅的只有公安机关依法公开发布的通缉令与悬赏通告。',
+    steps: [
+      '通过公安部官网「通缉令 / 警务公开」栏目、公安部官方微信，以及地方公安机关官网与官方新媒体查看公开通缉信息。',
+      '公开通缉令的目的是发动群众「提供线索」，不等于授权任何第三方建立人脸比对库或开展追逃。',
+      '发现疑似线索，直接拨打 110 向公安机关举报，由警方依法核实处置；不要自行辨认、跟踪或控制他人。',
+      '不要从非官方渠道获取、传播所谓「完整网逃名单」。这类来源多为抓取转售，含身份证号等敏感个人信息，二次传播风险极高。',
+    ],
+    links: [
+      { label: '公安部官网（通缉令栏目）', url: 'https://www.mps.gov.cn/', desc: 'A / B 级通缉令与重大案件公开通缉信息' },
+      { label: '中国警察网', url: 'https://www.cpd.com.cn/', desc: '公安系统官方新闻与通缉信息发布' },
+      { label: '报警举报电话 110', url: 'tel:110', desc: '发现违法犯罪线索请直接向公安机关举报' },
+    ],
+    note: '本项目不提供、不展示、不上传任何网上追逃人员照片，也不提供所谓「官方追逃 API」或数据镜像。刑事侦查权属公安机关，本工具仅用于已授权人员的本地辅助识别。',
+  },
+]
+
+function Guide({ onEnter }: { onEnter: () => void }) {
+  return (
+    <section>
+      <div className="page-head">
+        <div>
+          <h1>使用引导</h1>
+          <p className="muted">这是本地辅助识别工具。涉及寻人、走失与追逃时，请优先使用下列官方渠道。</p>
+        </div>
+        <button className="btn primary" onClick={onEnter}>进入控制台 <ArrowRight size={16} /></button>
+      </div>
+
+      <div className="guide-hero">
+        <Compass size={26} />
+        <div>
+          <strong>先确认用途，再导入照片</strong>
+          <p>只对本人或已取得授权的人员照片建库。识别结果仅供人工复核，不作为身份认定或执法依据；发现违法犯罪线索请直接拨打 110。</p>
+        </div>
+      </div>
+
+      <div className="guide-grid">
+        {GUIDE_ITEMS.map(item => {
+          const Icon = GUIDE_ICONS[item.key]
+          return (
+            <div className={`guide-card ${item.tone}`} key={item.key}>
+              <div className="guide-card-head">
+                <div className="guide-icon"><Icon size={22} /></div>
+                <div>
+                  <h2>{item.title}</h2>
+                  <p className="muted small">{item.subtitle}</p>
+                </div>
+              </div>
+              <p className="guide-intro">{item.intro}</p>
+              <div className="guide-label">怎么做</div>
+              <ol className="guide-steps">{item.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+              <div className="guide-label">官方入口</div>
+              <div className="guide-links">
+                {item.links.map(l => (
+                  <a className="guide-link" key={l.label} href={l.url}
+                    {...(l.url.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+                    <span>
+                      <strong>{l.label}</strong>
+                      <small className="muted">{l.desc}</small>
+                    </span>
+                    {l.url.startsWith('http') ? <ExternalLink size={14} /> : <Phone size={14} />}
+                  </a>
+                ))}
+              </div>
+              <div className="guide-note"><Info size={14} /><span>{item.note}</span></div>
+            </div>
+          )
+        })}
+      </div>
+
+      <div className="guide-disclaimer">
+        <AlertTriangle size={16} />
+        <span>本页仅提供官方渠道导航，不存储、不镜像、不传播任何寻亲或追逃照片数据。项目定位为本地辅助识别工具，不内置任何人员名单。</span>
+      </div>
+    </section>
+  )
 }
 
 /* ---------------- 实时预览 / 摄像头 ---------------- */
