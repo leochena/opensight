@@ -64,7 +64,7 @@ class SyncGo2rtcTests(unittest.TestCase):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("# header\nstreams:\n\nwebrtc:\n  listen: ':8555'\n")
         db = FakeDB([Cam(1, "rtsp://u:p@ip/s1"), Cam(2, "onvif://admin:pw@ip:80")])
-        sync_go2rtc(db)  # 不应抛 'NoneType' has no attribute 'clear'
+        sync_go2rtc(db, push=False)  # 不应抛 'NoneType' has no attribute 'clear'
         with open(self.path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
         self.assertEqual(cfg["streams"]["cam_1"], "rtsp://u:p@ip/s1")
@@ -75,7 +75,7 @@ class SyncGo2rtcTests(unittest.TestCase):
     def test_streams_missing_key(self):
         with open(self.path, "w", encoding="utf-8") as f:
             f.write("api:\n  listen: ':1984'\n")
-        sync_go2rtc(FakeDB([Cam(3, "0")]))
+        sync_go2rtc(FakeDB([Cam(3, "0")]), push=False)
         with open(self.path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
         self.assertEqual(cfg["streams"]["cam_3"], "0")
@@ -84,7 +84,7 @@ class SyncGo2rtcTests(unittest.TestCase):
     def test_streams_cleared_on_delete(self):
         with open(self.path, "w", encoding="utf-8") as f:
             yaml.safe_dump({"streams": {"cam_1": "x", "cam_9": "stale"}}, f)
-        sync_go2rtc(FakeDB([Cam(1, "new")]))
+        sync_go2rtc(FakeDB([Cam(1, "new")]), push=False)
         with open(self.path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
         self.assertEqual(cfg["streams"], {"cam_1": "new"})
@@ -93,13 +93,13 @@ class SyncGo2rtcTests(unittest.TestCase):
         """暂停的摄像头不应继续占用 go2rtc 流（修复前 toggle 不同步且全部写入）。"""
         with open(self.path, "w", encoding="utf-8") as f:
             yaml.safe_dump({"streams": {"cam_2": "stale"}}, f)
-        sync_go2rtc(FakeDB([Cam(1, "on", enabled=1), Cam(2, "off", enabled=0)]))
+        sync_go2rtc(FakeDB([Cam(1, "on", enabled=1), Cam(2, "off", enabled=0)]), push=False)
         with open(self.path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
         self.assertEqual(cfg["streams"], {"cam_1": "on"})
 
     def test_resumed_camera_synced_back(self):
-        sync_go2rtc(FakeDB([Cam(1, "on", enabled=1)]))
+        sync_go2rtc(FakeDB([Cam(1, "on", enabled=1)]), push=False)
         with open(self.path, "r", encoding="utf-8") as f:
             cfg = yaml.safe_load(f)
         self.assertEqual(cfg["streams"], {"cam_1": "on"})

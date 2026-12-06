@@ -16,6 +16,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 os.environ.setdefault("OPENSIGHT_CONFIG", os.path.join(HERE, "test_config.yaml"))
+# 绝不把测试里的假摄像头推进正在运行的 go2rtc（它会把流持久化回 config/go2rtc.yaml）
+os.environ["OPENSIGHT_GO2RTC_PUSH"] = "0"
 
 MODULES = [
     "test_go2rtc_sync",

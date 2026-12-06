@@ -71,6 +71,9 @@ services:
       - OPENSIGHT_DATA_DIR=/data
       - OPENSIGHT_CONFIG=/app/config.yaml
       - OPENSIGHT_GO2RTC_CONFIG=/config/go2rtc.yaml
+      # api 也要能访问 go2rtc：启动时把已有摄像头推给运行中的 go2rtc，
+      # 否则容器重建后实时预览会一直黑屏（go2rtc 不热加载挂载的配置文件）
+      - OPENSIGHT_GO2RTC_API=http://go2rtc:1984
       # 局域网扫描默认网段；留空则尝试从 host.docker.internal 推断宿主机网段
       - OPENSIGHT_LAN_SUBNET=${LAN_SUBNET:-}
       - OPENSIGHT_LOG_LEVEL=${LOG_LEVEL:-INFO}

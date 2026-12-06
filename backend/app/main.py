@@ -40,6 +40,22 @@ app.add_middleware(
 )
 
 
+@app.on_event("startup")
+def _sync_streams_on_startup() -> None:
+    """启动时把已启用的摄像头写回 go2rtc。
+
+    go2rtc.yaml 是挂载文件，容器重建或配置被重置后会变回空模板，
+    此时实时预览会一直黑屏（go2rtc 里没有 cam_N 流）。启动时补一次同步即可自愈。
+    """
+    db = SessionLocal()
+    try:
+        sync_go2rtc(db)
+    except Exception as e:  # 同步失败不应阻止 API 启动
+        log.warning("启动时同步 go2rtc 失败: %s", e)
+    finally:
+        db.close()
+
+
 def audit(db: Session, action: str, detail: str = "") -> None:
     db.add(models.AuditLog(action=action, detail=detail))
 
@@ -271,14 +287,22 @@ def toggle_camera(cid: int):
         db.close()
 
 
-def sync_go2rtc(db: Session) -> None:
-    """把摄像头写入 go2rtc 的 streams 配置（本地挂载文件）。
+def sync_go2rtc(db: Session, push: bool = True) -> None:
+    """把摄像头写入 go2rtc 的 streams 配置（本地挂载文件），并立即推给运行中的 go2rtc。
 
     只同步已启用的摄像头：暂停的摄像头不写入，避免继续占用流资源。
+
+    注意：go2rtc 不会热加载挂载的配置文件，光写文件必须重启 go2rtc 才生效，
+    容器重建后实时预览会一直黑屏。所以写完文件再走一次 go2rtc 的 HTTP API
+    （增/删流），让改动立即生效；API 不可用时只写文件，不影响其他功能。
+
+    push=False 时只写文件、不碰运行中的 go2rtc——单测必须用它，
+    否则测试里的假摄像头会被推进真实的 go2rtc 并被其持久化回配置文件。
     """
     path = os.getenv("OPENSIGHT_GO2RTC_CONFIG", "/config/go2rtc.yaml")
     if not os.path.exists(os.path.dirname(path)):
         return
+    wanted: dict[str, str] = {}
     try:
         import yaml
         cfg = {}
@@ -295,10 +319,50 @@ def sync_go2rtc(db: Session) -> None:
         for c in db.query(models.Camera).filter(models.Camera.enabled == 1).all():
             key = f"cam_{c.id}"
             streams[key] = c.source
+            wanted[key] = c.source
         with open(path, "w", encoding="utf-8") as f:
             yaml.safe_dump(cfg, f, allow_unicode=True)
     except Exception as e:
         log.warning("同步 go2rtc 配置失败（只读挂载时可忽略）: %s", e)
+        return
+    if push and os.getenv("OPENSIGHT_GO2RTC_PUSH", "1") != "0":
+        _push_streams_to_go2rtc(wanted)
+
+
+def _push_streams_to_go2rtc(wanted: dict[str, str]) -> None:
+    """让运行中的 go2rtc 立即与期望的流列表一致（尽力而为，失败只记日志）。"""
+    base = settings.go2rtc_api.rstrip("/")
+    try:
+        import httpx
+
+        with httpx.Client(timeout=5) as client:
+            live: dict = {}
+            # go2rtc 可能还没起来（容器编排顺序），重试几次再放弃
+            for attempt in range(5):
+                try:
+                    current = client.get(f"{base}/api/streams")
+                    if current.status_code == 200:
+                        live = current.json() or {}
+                        break
+                except Exception:
+                    pass
+                time.sleep(1.5 * (attempt + 1))
+            else:
+                log.warning("go2rtc 暂不可达（%s），流配置已写入文件，重启 go2rtc 后生效", base)
+                return
+            for name in live:
+                if name not in wanted:
+                    client.delete(f"{base}/api/streams", params={"src": name})
+            for name, src in wanted.items():
+                cur = (live.get(name) or {}).get("producers") or []
+                if any(p.get("url") == src for p in cur):
+                    continue
+                if name in live:
+                    client.delete(f"{base}/api/streams", params={"src": name})
+                # 实测 go2rtc 用 name 指定流名；dst 参数会被忽略，流会被命名为 src 本身
+                client.put(f"{base}/api/streams", params={"src": src, "name": name})
+    except Exception as e:
+        log.warning("推送流到 go2rtc 失败（重启 go2rtc 后生效）: %s", e)
 
 
 @app.get("/api/onvif/discover", response_model=List[schemas.OnvifDeviceOut])
