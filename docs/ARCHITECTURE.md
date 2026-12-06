@@ -59,11 +59,11 @@
 
 | 模块 | 通道 | 连接方向 |
 |---|---|---|
-| `telegram.py` | Telegram Bot `sendMessage`/`sendPhoto` | OpenSight → Telegram（出站） |
-| `custom_bot.py` | 企微/钉钉/飞书群机器人 | OpenSight → 平台（出站） |
-| `local_bridge.py` | OpenClaw / go-cqhttp / NapCat / Lagrange | OpenSight → `127.0.0.1`（本机） |
-| `webhook.py` | 传统 HTTP Webhook | OpenSight → 目标 URL |
-| `mqtt.py` | MQTT 发布 | OpenSight → broker |
+| `telegram.py` | Telegram Bot `sendMessage`/`sendPhoto` | 互照 → Telegram（出站） |
+| `custom_bot.py` | 企微/钉钉/飞书群机器人 | 互照 → 平台（出站） |
+| `local_bridge.py` | OpenClaw / go-cqhttp / NapCat / Lagrange | 互照 → `127.0.0.1`（本机） |
+| `webhook.py` | 传统 HTTP Webhook | 互照 → 目标 URL |
+| `mqtt.py` | MQTT 发布 | 互照 → broker |
 
 `dispatcher.py` 从 `notifications:` 配置构建启用的通道列表，逐个发送并收集结果；单通道异常被吞掉并记录日志，不影响识别主循环。`dispatch_test()` 用假事件验证配置。旧配置中的 `events.webhook_url` / `events.mqtt` 会自动回退兼容。
 
@@ -93,7 +93,7 @@
 ## 目录结构
 
 ```
-opensight/
+mutual-light/
 ├── docker-compose.yml        编排
 ├── .env.example              环境变量示例
 ├── config/

@@ -22,7 +22,7 @@ import numpy as np
 
 from .config import settings
 
-log = logging.getLogger("opensight.recognition")
+log = logging.getLogger("mutuallight.recognition")
 
 
 class BaseEngine:

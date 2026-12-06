@@ -21,7 +21,7 @@ import numpy as np
 
 from .config import settings
 
-log = logging.getLogger("opensight.recording")
+log = logging.getLogger("mutuallight.recording")
 
 
 @dataclass

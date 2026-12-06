@@ -1,7 +1,7 @@
 """群机器人通知：企业微信 / 钉钉 / 飞书。
 
 这类机器人由平台提供 Webhook URL，你只需要把它复制到配置里。
-消息是 OpenSight 主动 POST 出去的，你不需要拥有域名或公网 IP。
+消息是 互照 主动 POST 出去的，你不需要拥有域名或公网 IP。
 """
 from __future__ import annotations
 

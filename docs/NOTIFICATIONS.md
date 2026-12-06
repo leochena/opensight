@@ -6,18 +6,18 @@
 
 | 方式 | 谁主动发起连接 | 你是否需要公网 IP / 域名 / 内网穿透 |
 | --- | --- | --- |
-| Telegram Bot | OpenSight → `api.telegram.org`（出站 HTTPS） | **不需要** |
-| 企业微信 / 钉钉 / 飞书群机器人 | OpenSight → 平台给的 Webhook URL（出站 POST） | **不需要** |
-| QQ / 微信本地机器人（OpenClaw、go-cqhttp、NapCat、Lagrange） | 机器人本体 → 平台长连接 / 反向 WS；OpenSight → `127.0.0.1`（本机 HTTP） | **不需要** |
-| 传统 Webhook，接收方是公网服务 | OpenSight → 你的公网地址 | **需要**（域名或公网 IP + 端口，通常还要 HTTPS） |
-| 传统 Webhook，接收方是本机服务（Home Assistant / Node-RED） | OpenSight → `127.0.0.1:端口` | **不需要** |
+| Telegram Bot | 互照 → `api.telegram.org`（出站 HTTPS） | **不需要** |
+| 企业微信 / 钉钉 / 飞书群机器人 | 互照 → 平台给的 Webhook URL（出站 POST） | **不需要** |
+| QQ / 微信本地机器人（OpenClaw、go-cqhttp、NapCat、Lagrange） | 机器人本体 → 平台长连接 / 反向 WS；互照 → `127.0.0.1`（本机 HTTP） | **不需要** |
+| 传统 Webhook，接收方是公网服务 | 互照 → 你的公网地址 | **需要**（域名或公网 IP + 端口，通常还要 HTTPS） |
+| 传统 Webhook，接收方是本机服务（Home Assistant / Node-RED） | 互照 → `127.0.0.1:端口` | **不需要** |
 
 两个容易混的点：
 
 1. **"Bot 不需要域名"的原因是连接方向反过来了。** Telegram 的 long polling、QQ 官方机器人的反向 WebSocket，都是你本机的客户端主动连出去，平台不需要找到你。OpenClaw 这类本地 Agent 同理。
-2. **OpenSight 只发告警、不收指令，所以连 long polling 都用不上。** `sendMessage` / 群机器人 Webhook 都是纯出站请求；long polling（`getUpdates`）只在机器人需要"接收并响应用户命令"时才需要。也就是说，这里的配置比普通聊天机器人还简单：一个 token 或一个 URL 就够了。
+2. **互照 只发告警、不收指令，所以连 long polling 都用不上。** `sendMessage` / 群机器人 Webhook 都是纯出站请求；long polling（`getUpdates`）只在机器人需要"接收并响应用户命令"时才需要。也就是说，这里的配置比普通聊天机器人还简单：一个 token 或一个 URL 就够了。
 
-因此 OpenSight 的默认推荐是 **Telegram（全球可用）或群机器人 + 本地桥接器**；传统 Webhook 保留为高级选项。
+因此 互照 的默认推荐是 **Telegram（全球可用）或群机器人 + 本地桥接器**；传统 Webhook 保留为高级选项。
 
 ---
 
@@ -82,7 +82,7 @@ notifications:
 
 ## 3. QQ / 微信：本地长连接桥接器
 
-QQ 和微信官方都没有"个人号Bot + 公网回调"的友好方案。可行做法是在同一台机器上运行一个本地桥接器，由它维护与平台的长连接，OpenSight 只跟它说本地 HTTP。
+QQ 和微信官方都没有"个人号Bot + 公网回调"的友好方案。可行做法是在同一台机器上运行一个本地桥接器，由它维护与平台的长连接，互照 只跟它说本地 HTTP。
 
 ### OpenClaw / 自建桥接器（通用 JSON）
 
@@ -94,11 +94,11 @@ notifications:
     url: "http://127.0.0.1:你的端口/你的发送路径"
 ```
 
-OpenSight 会 POST 以下 JSON：
+互照 会 POST 以下 JSON：
 
 ```json
 {
-  "text": "OpenSight 候选匹配\n摄像头：前门\n……",
+  "text": "互照 候选匹配\n摄像头：前门\n……",
   "event": { "event_id": 12, "camera": "前门", "person": "张三", "similarity": 0.82, "time": "...", "note": "..." }
 }
 ```
@@ -119,7 +119,7 @@ notifications:
     group_id: ""            # 填了则发群，优先于 user_id
 ```
 
-OpenSight 会调用 `/send_private_msg` 或 `/send_group_msg`。机器人本体用 QQ 协议主动连腾讯服务器，你这边不需要公网地址。
+互照 会调用 `/send_private_msg` 或 `/send_group_msg`。机器人本体用 QQ 协议主动连腾讯服务器，你这边不需要公网地址。
 
 ### 微信个人号
 
@@ -133,7 +133,7 @@ OpenSight 会调用 `/send_private_msg` 或 `/send_group_msg`。机器人本体�
 notifications:
   webhook:
     enabled: true
-    url: "https://your-domain.example.com/opensight-hook"
+    url: "https://your-domain.example.com/mutuallight-hook"
 ```
 
 POST 的 JSON 与上面 `event` 字段一致。只有当你把接收服务架在公网上时才需要域名/穿透；接收端在局域网就填 `http://127.0.0.1:端口`。

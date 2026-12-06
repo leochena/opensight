@@ -1,4 +1,4 @@
-"""OpenSight API —— 全部数据本地，无外部调用。"""
+"""互照 API —— 全部数据本地，无外部调用。"""
 from __future__ import annotations
 
 import json
@@ -26,11 +26,11 @@ from .recognition import engine, pet_engine
 from .scan import hit_to_source, local_subnet, scan_network
 
 logging.basicConfig(level=settings.log_level)
-log = logging.getLogger("opensight.api")
+log = logging.getLogger("mutuallight.api")
 
 init_db()
 
-app = FastAPI(title="OpenSight API", version="1.0.0")
+app = FastAPI(title="互照 API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

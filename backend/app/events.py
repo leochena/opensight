@@ -11,7 +11,7 @@ from . import models
 from .config import settings
 from .notifiers import dispatch
 
-log = logging.getLogger("opensight.events")
+log = logging.getLogger("mutuallight.events")
 
 
 def notify(event: models.Event) -> None:

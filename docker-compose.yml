@@ -2,10 +2,10 @@ services:
   # 流媒体网关：RTSP 接入 / WebRTC 播放 / ONVIF 取流
   # 使用 bridge + 显式端口映射，使 web/worker 容器能通过服务名访问，
   # 浏览器也能经 nginx 反代或宿主机端口访问 WebRTC 预览。
-  # ONVIF 组播发现会受限，改用 OpenSight 的单播网段扫描替代。
+  # ONVIF 组播发现会受限，改用 互照 的单播网段扫描替代。
   go2rtc:
     image: alexxit/go2rtc:latest
-    container_name: opensight-go2rtc
+    container_name: mutuallight-go2rtc
     restart: unless-stopped
     ports:
       - "1984:1984"          # HTTP API + WebRTC 信令
@@ -23,7 +23,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: opensight-worker
+    container_name: mutuallight-worker
     restart: unless-stopped
     depends_on:
       - go2rtc
@@ -57,7 +57,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: opensight-api
+    container_name: mutuallight-api
     restart: unless-stopped
     depends_on:
       - worker
@@ -83,7 +83,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: opensight-web
+    container_name: mutual-light-web
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8080}:80"

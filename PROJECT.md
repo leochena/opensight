@@ -1,11 +1,13 @@
-# OpenSight · 项目交付说明
+# 互照 MutualLight · 项目交付说明
 
-一个参考 Frigate 架构、纯本地 Docker 部署的开源人脸辅助识别项目。
+一个参考 Frigate 架构、纯本地 Docker 部署的开源人脸辅助识别项目，定位为**人人帮人人的公益个人项目**。
+
+> 命名沿革：项目原名 OpenSight，后更名「互照」（MutualLight，取"互相照亮"之意），以明确公益互助定位。界面、文档、通知文案与容器名已全面改为互照；GitHub 仓库地址与内部技术标识符（环境变量 `OPENSIGHT_*`、数据库 `data/opensight.db`、镜像内路径 `/opt/opensight`）保留，确保既有链接与老用户升级兼容。
 
 ## 已交付内容
 
 ```
-opensight/
+mutual-light/
 ├── README.md              项目主页：定位、特性、快速开始、合规声明
 ├── LICENSE                MIT 许可 + 模型/商标免责声明
 ├── docker-compose.yml     4 服务编排（go2rtc / worker / api / web）

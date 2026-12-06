@@ -18,7 +18,7 @@ from .events import notify
 from .recognition import engine, engine_for_kind
 from .recording import FrameBuffer, build_recorder
 
-log = logging.getLogger("opensight.worker")
+log = logging.getLogger("mutuallight.worker")
 
 
 def stream_url(source: str, kind: str) -> str:

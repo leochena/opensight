@@ -1,8 +1,8 @@
-# OpenSight 主配置
+# 互照 主配置
 # 所有数据本地存储，不上云
 
 general:
-  name: "OpenSight"
+  name: "互照"
   # 是否在检测到匹配时叠加"AI 辅助识别 · 人工复核"水印
   overlay_notice: true
 
@@ -59,7 +59,7 @@ events:
   cooldown_seconds: 30
 
 # 告警通道：可同时启用多个。
-# 除 webhook 外，全部由 OpenSight 主动向外发起连接，
+# 除 webhook 外，全部由 互照 主动向外发起连接，
 # 你不需要公网 IP、域名或内网穿透；详细配置见 docs/NOTIFICATIONS.md。
 notifications:
   # Telegram Bot：只需 bot_token + chat_id，无需 long polling
@@ -78,7 +78,7 @@ notifications:
     webhook_url: ""
 
   # 本地长连接桥接器：OpenClaw / go-cqhttp / NapCat / Lagrange
-  # 机器人本体跑在本机并主动连平台，OpenSight 只 POST 到 127.0.0.1
+  # 机器人本体跑在本机并主动连平台，互照 只 POST 到 127.0.0.1
   local_bridge:
     enabled: false
     preset: openclaw         # openclaw | cqhttp | generic

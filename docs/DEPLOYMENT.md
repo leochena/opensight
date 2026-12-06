@@ -135,7 +135,7 @@ docker compose logs go2rtc --tail=100
 
 - **Telegram Bot**：填 `bot_token` + `chat_id`，纯出站 HTTPS，**不需要域名**
 - **群机器人**：企业微信 / 钉钉 / 飞书，复制平台给的 Webhook URL，**不需要域名**
-- **本地桥接器**：OpenClaw / go-cqhttp / NapCat / Lagrange，机器人跑在本机长连接，OpenSight 只 POST 到 `127.0.0.1`，**不需要域名**
+- **本地桥接器**：OpenClaw / go-cqhttp / NapCat / Lagrange，机器人跑在本机长连接，互照 只 POST 到 `127.0.0.1`，**不需要域名**
 - **传统 Webhook**：`notifications.webhook.url`；只有接收方架在公网时才需要域名/穿透
 - **MQTT**：启用 `notifications.mqtt` 并填写 broker 信息
 
@@ -182,7 +182,7 @@ events:
 画面预览属增强功能，不影响 worker 拉流与人脸/宠物比对主链路。
 
 **Q: 告警一定要有域名吗？**
-不需要。只有"传统 Webhook 且接收方架在公网"才需要。Telegram、群机器人、本地长连接桥接器都是 OpenSight 主动连出去，本机不开端口。详见 NOTIFICATIONS.md。
+不需要。只有"传统 Webhook 且接收方架在公网"才需要。Telegram、群机器人、本地长连接桥接器都是 互照 主动连出去，本机不开端口。详见 NOTIFICATIONS.md。
 
 **Q: 界面显示引擎是 mock 怎么办？**
 说明真实模型加载失败自动降级了（默认镜像已内置模型，正常不应发生）。查日志：

@@ -1,14 +1,8 @@
-# go2rtc 流媒体网关配置
-# 文档: https://github.com/AlexxIT/go2rtc
-
 api:
-  listen: ":1984"
-
-# 摄像头流由 OpenSight Web UI 添加后自动写入本段，删除摄像头时自动移除
-streams: {}
-
-webrtc:
-  listen: ":8555"
-
+  listen: :1984
 rtsp:
-  listen: ":8554"
+  listen: :8554
+streams:
+  cam_1: rtsp://stream.strba.sk:1935/strba/VYHLAD_JAZERO.stream
+webrtc:
+  listen: :8555

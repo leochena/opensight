@@ -1,6 +1,6 @@
 # 摄像头接入指南
 
-OpenSight 通过 [go2rtc](https://github.com/AlexxIT/go2rtc) 接入摄像头，支持全球主流协议。
+互照 通过 [go2rtc](https://github.com/AlexxIT/go2rtc) 接入摄像头，支持全球主流协议。
 
 ## 支持的协议
 
@@ -69,7 +69,7 @@ rtsps://手机IP:8554/live/sub               # 子码流
 https://手机IP:8000/onvif/device_service   # ONVIF over HTTPS
 ```
 
-OpenSight 的用法：
+互照 的用法：
 
 - **推荐用 RTSP 类型添加**，地址填 `rtsps://手机IP:8554/live`。后端会自动转成 go2rtc 认识的 `rtspx://手机IP:8554/live`——`rtspx://` 表示「RTSPS 但不校验自签证书」，这是 go2rtc 官方写法。常见的 `rstps://` 笔误也会自动纠正。
 - 扫描面板勾选 **RTSP** 时，除了明文 554/8554，还会用 TLS 探测 8554。命中结果会显示 `RTSPS`，默认源带 `/live` 路径，可在添加前修改。

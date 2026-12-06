@@ -22,7 +22,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import Iterable
 
-log = logging.getLogger("opensight.scan")
+log = logging.getLogger("mutuallight.scan")
 
 ONVIF_PORTS = (80, 8080, 8000)
 RTSP_PORTS = (554, 8554)
@@ -245,7 +245,7 @@ def _probe_rtsp(
             s.settimeout(timeout)
             s.sendall(
                 f"OPTIONS rtsp://{host}:{port}/ RTSP/1.0\r\n"
-                f"CSeq: 1\r\nUser-Agent: OpenSight-Scan\r\n\r\n".encode("ascii")
+                f"CSeq: 1\r\nUser-Agent: Huzhao-Scan\r\n\r\n".encode("ascii")
             )
             banner = s.recv(2048).decode("latin-1", "ignore")
     except (OSError, ssl.SSLError):

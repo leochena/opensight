@@ -7,7 +7,7 @@ from typing import Any, Dict
 import yaml
 
 DEFAULTS: Dict[str, Any] = {
-    "general": {"name": "OpenSight", "overlay_notice": True},
+    "general": {"name": "互照", "overlay_notice": True},
     "recognition": {
         "backend": "insightface",
         "model": "buffalo_sc",

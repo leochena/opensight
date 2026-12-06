@@ -1,6 +1,6 @@
 # 测试专用配置：零依赖 mock 引擎，避免测试触发模型下载
 general:
-  name: "OpenSight Test"
+  name: "互照 Test"
 recognition:
   backend: mock
   model: buffalo_sc

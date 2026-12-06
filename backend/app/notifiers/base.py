@@ -47,7 +47,7 @@ class EventMessage:
 
     def text(self) -> str:
         """纯文本版本，用于 QQ / 微信 / 群机器人等。"""
-        head = "[测试] OpenSight 通知测试" if self.test else "OpenSight 候选匹配"
+        head = "[测试] 互照 通知测试" if self.test else "互照 候选匹配"
         return "\n".join([
             head,
             f"摄像头：{self.camera or '-'}",
@@ -59,7 +59,7 @@ class EventMessage:
 
     def telegram_html(self) -> str:
         """Telegram HTML 版本，所有动态内容均转义，避免注入。"""
-        head = "🧪 <b>OpenSight 通知测试</b>" if self.test else "🔎 <b>OpenSight 候选匹配</b>"
+        head = "🧪 <b>互照 通知测试</b>" if self.test else "🔎 <b>互照 候选匹配</b>"
         esc = html.escape
         return "\n".join([
             head,

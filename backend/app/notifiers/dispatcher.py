@@ -14,7 +14,7 @@ from .mqtt import MQTTNotifier
 from .telegram import TelegramNotifier
 from .webhook import WebhookNotifier
 
-log = logging.getLogger("opensight.notifiers")
+log = logging.getLogger("mutuallight.notifiers")
 
 
 def _notification_cfg() -> dict:

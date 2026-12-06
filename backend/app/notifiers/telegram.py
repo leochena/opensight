@@ -1,7 +1,7 @@
 """Telegram Bot 通知：纯出站 HTTPS，不需要公网域名或内网穿透。
 
 Bot 只需要 token 和 chat_id：
-- OpenSight 主动 POST 到 api.telegram.org
+- 互照 主动 POST 到 api.telegram.org
 - 手机 Telegram App 自己从 Telegram 服务器收消息
 - 你本机不监听任何端口，也不需要 long polling（那只在"接收指令"时才需要）
 """
@@ -14,7 +14,7 @@ import httpx
 
 from .base import BaseNotifier, EventMessage
 
-log = logging.getLogger("opensight.notifier.telegram")
+log = logging.getLogger("mutuallight.notifier.telegram")
 
 
 class TelegramNotifier(BaseNotifier):

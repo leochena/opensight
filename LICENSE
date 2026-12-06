@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 OpenSight contributors
+Copyright (c) 2026 互照 contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -24,11 +24,11 @@ SOFTWARE.
 
 IMPORTANT NOTICE (non-legal, for awareness only):
 
-This license covers the OpenSight source code only. It does NOT cover third-party
+This license covers the 互照 source code only. It does NOT cover third-party
 model weights, training data, or trademarks, which carry their own licenses.
 Some face-recognition model packs are restricted to non-commercial research use.
 
-OpenSight is a neutral tool. This license does not grant permission to use the
+互照 is a neutral tool. This license does not grant permission to use the
 software in violation of applicable law, including but not limited to privacy,
 biometric-data, surveillance, and law-enforcement regulations in your jurisdiction.
 Users are solely responsible for the lawfulness of the data they import and the

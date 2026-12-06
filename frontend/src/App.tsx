@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2 } from 'lucide-react'
+import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2, Network, Github } from 'lucide-react'
 import { api } from './api'
 import StreamPlayer from './StreamPlayer'
 import type { Camera, Config, Gallery, OnvifDevice, ScanDevice, SightEvent } from './types'
@@ -26,8 +26,8 @@ export default function App() {
         <div className="brand">
           <div className="brand-mark"><Activity size={22} /></div>
           <div>
-            <div className="brand-name">OpenSight</div>
-            <div className="brand-sub">本地人脸辅助识别</div>
+            <div className="brand-name">互照 <span className="brand-en">MutualLight</span></div>
+            <div className="brand-sub">人人帮人人的公益辅助识别</div>
           </div>
         </div>
         <nav>
@@ -245,6 +245,42 @@ function Guide({ onEnter, onNavigate }: { onEnter: () => void; onNavigate: (t: T
         <p className="muted small guide-section-desc">街边小铺、物业中心等自有场所的本地辅助提醒。点击卡片内入口可直接跳转配置。</p>
         <div className="guide-grid">
           {SCENE_ITEMS.map(item => renderCard(item, SCENE_ICONS[item.key]))}
+        </div>
+      </div>
+
+      <div className="guide-call">
+        <div className="guide-call-head">
+          <div className="guide-icon"><Network size={22} /></div>
+          <div>
+            <h2>呼吁：一起做人人帮人人的公益接口</h2>
+            <p className="muted small">你贡献一份照片，别人多一分希望；别人开放一个合法接口，你也多一分找到的可能。</p>
+          </div>
+        </div>
+        <p className="guide-intro">互照只做本地辅助识别，没有数据，再好的工具也帮不上忙。我们公开呼吁更多个人、公益组织与机构，在合法合规前提下提供可对接的数据接口，让寻亲与防走失多一条路。</p>
+        <div className="guide-call-grid">
+          <div className="guide-call-col">
+            <div className="guide-label">我们期待的接口</div>
+            <ul className="guide-call-list">
+              <li><strong>寻亲公告</strong> — 救助机构 / 公益组织依法公开、经授权的信息</li>
+              <li><strong>走失协查</strong> — 公安机关公开通报，仅公开字段，不含身份证号</li>
+              <li><strong>官方渠道导航</strong> — 不方便开放接口，给权威发布页链接也是帮人</li>
+              <li><strong>其他公益数据</strong> — 任何你有权提供并授权用于寻人的合法来源</li>
+            </ul>
+          </div>
+          <div className="guide-call-col">
+            <div className="guide-label">我们的承诺</div>
+            <ul className="guide-call-list">
+              <li>只接受<strong>明确授权</strong>的数据，绝不爬取、镜像、转售</li>
+              <li>只落地必要公开字段，不存原图与身份证号等敏感信息</li>
+              <li>由提供方作为处理者，互照只做技术工具</li>
+              <li>提供方随时可要求下线，我们会立即移除</li>
+            </ul>
+          </div>
+        </div>
+        <div className="guide-call-actions">
+          <a className="btn primary" href="https://github.com/leochena/opensight/issues" target="_blank" rel="noopener noreferrer"><Github size={16} />在 GitHub Issues 联系</a>
+          <a className="btn" href="https://github.com/leochena/opensight/discussions" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />参与 Discussions</a>
+          <span className="muted small">说明数据来源、授权范围与接口形式即可，也欢迎直接贡献 PR</span>
         </div>
       </div>
 

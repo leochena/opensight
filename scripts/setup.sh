@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "== OpenSight 初始化 =="
+echo "== 互照 初始化 =="
 
 if [ ! -f .env ]; then
   cp .env.example .env

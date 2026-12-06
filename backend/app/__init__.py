@@ -1,1 +1,1 @@
-"""OpenSight backend package."""
+"""互照 backend package."""
