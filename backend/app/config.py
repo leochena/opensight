@@ -35,10 +35,15 @@ DEFAULTS: Dict[str, Any] = {
     },
     "notifications": {
         "telegram": {"enabled": False, "bot_token": "", "chat_id": "", "include_photo": True},
-        "custom_bot": {"enabled": False, "provider": "wecom", "webhook_url": ""},
+        # 飞书自建应用：App ID + App Secret，纯出站，不需要域名和本地程序
+        "feishu": {
+            "enabled": False, "app_id": "", "app_secret": "",
+            "receive_id_type": "chat_id", "receive_id": "", "include_photo": True,
+        },
+        "custom_bot": {"enabled": False, "provider": "wecom", "webhook_url": "", "secret": ""},
         "local_bridge": {
-            "enabled": False, "preset": "openclaw", "url": "",
-            "user_id": "", "group_id": "",
+            "enabled": False, "preset": "generic", "url": "",
+            "user_id": "", "group_id": "", "access_token": "",
         },
         "webhook": {"enabled": False, "url": ""},
         "mqtt": {"enabled": False, "host": "", "port": 1883, "topic": "opensight/events"},

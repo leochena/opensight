@@ -6,8 +6,9 @@
 
 可用通道：
 - telegram       Telegram Bot（sendMessage / sendPhoto，纯出站 HTTPS）
-- custom_bot     企业微信 / 钉钉 / 飞书群机器人（复制群里给的 URL，纯出站 POST）
-- local_bridge   本地长连接桥接器（OpenClaw / go-cqhttp / NapCat / Lagrange）
+- feishu         飞书自建应用（App ID + App Secret → tenant_access_token → im/v1/messages）
+- custom_bot     企业微信 / 钉钉 / 飞书群自定义机器人（复制群里给的 URL，纯出站 POST；钉钉支持加签）
+- local_bridge   本地桥接器：QQ OneBot v11（NapCat / LLOneBot / Lagrange）或自定义本地 HTTP
 - webhook        传统 HTTP Webhook（高级选项，接收方需公网可达）
 - mqtt           MQTT 发布（需有 broker）
 """

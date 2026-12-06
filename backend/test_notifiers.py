@@ -16,6 +16,7 @@ from app import models  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.notifiers.base import EventMessage  # noqa: E402
 from app.notifiers.custom_bot import CustomBotNotifier  # noqa: E402
+from app.notifiers.feishu import FeishuNotifier  # noqa: E402
 from app.notifiers.dispatcher import build_notifiers, dispatch, dispatch_test, notifier_names  # noqa: E402
 from app.notifiers.local_bridge import LocalBridgeNotifier  # noqa: E402
 from app.notifiers.telegram import TelegramNotifier  # noqa: E402
@@ -28,6 +29,9 @@ class FakeResponse:
 
     def raise_for_status(self):
         return None
+
+    def json(self):
+        return {}
 
 
 def fake_event():
@@ -384,6 +388,186 @@ class TelegramDiscoveryTests(unittest.TestCase):
 
     def test_discover_without_token_returns_empty(self):
         self.assertEqual(TelegramNotifier({}).discover_chats(), [])
+
+
+class FeishuTests(unittest.TestCase):
+    """飞书自建应用：App ID + App Secret 换 token，再调 im/v1/messages。"""
+
+    def setUp(self):
+        from app.notifiers import feishu as feishu_mod
+        feishu_mod._TOKEN_CACHE.clear()
+        self.cfg = {
+            "app_id": "cli_test", "app_secret": "SECRET-VALUE",
+            "receive_id_type": "chat_id", "receive_id": "oc_abc", "include_photo": False,
+        }
+
+    def _token_resp(self):
+        return JsonResponse(200, {"code": 0, "msg": "ok", "tenant_access_token": "t-xxx", "expire": 7200})
+
+    def test_requires_app_id_secret_and_receiver(self):
+        self.assertFalse(FeishuNotifier({"app_id": "a", "app_secret": "b"}).enabled)
+        self.assertFalse(FeishuNotifier({"app_secret": "b", "receive_id": "x"}).enabled)
+        self.assertTrue(FeishuNotifier(self.cfg).enabled)
+
+    def test_disabled_switch_wins(self):
+        self.assertFalse(FeishuNotifier({**self.cfg, "enabled": False}).enabled)
+
+    def test_send_uses_token_then_messages(self):
+        n = FeishuNotifier(self.cfg)
+        with patch("httpx.post", side_effect=[self._token_resp(), JsonResponse(200, {"code": 0, "data": {"message_id": 1}})]) as p:
+            n.send(EventMessage.from_event(fake_event()))
+        self.assertEqual(p.call_count, 2)
+        token_call, msg_call = p.call_args_list
+        self.assertIn("tenant_access_token/internal", token_call.args[0])
+        self.assertEqual(token_call.kwargs["json"]["app_id"], "cli_test")
+        self.assertIn("im/v1/messages", msg_call.args[0])
+        self.assertEqual(msg_call.kwargs["params"], {"receive_id_type": "chat_id"})
+        self.assertEqual(msg_call.kwargs["headers"]["Authorization"], "Bearer t-xxx")
+        body = msg_call.kwargs["json"]
+        self.assertEqual(body["receive_id"], "oc_abc")
+        self.assertEqual(body["msg_type"], "text")
+        # content 必须是 JSON 字符串，不能是对象
+        self.assertIsInstance(body["content"], str)
+        self.assertIn("前门", body["content"])
+
+    def test_token_is_cached_between_sends(self):
+        n = FeishuNotifier(self.cfg)
+        with patch("httpx.post", side_effect=[self._token_resp(), JsonResponse(200, {"code": 0}),
+                                             JsonResponse(200, {"code": 0})]) as p:
+            n.send(EventMessage.from_event(fake_event()))
+            n.send(EventMessage.from_event(fake_event()))
+        # 第二次发送不应再换 token：3 次调用 = 1 次 token + 2 次发消息
+        self.assertEqual(p.call_count, 3)
+
+    def test_api_error_code_becomes_readable(self):
+        n = FeishuNotifier(self.cfg)
+        with patch("httpx.post", side_effect=[self._token_resp(),
+                                             JsonResponse(200, {"code": 232025, "msg": "Bot ability is not activated"})]):
+            with self.assertRaises(RuntimeError) as cm:
+                n.send(EventMessage.from_event(fake_event()))
+        self.assertIn("232025", str(cm.exception))
+        self.assertIn("机器人", str(cm.exception))
+
+    def test_403_points_at_release(self):
+        n = FeishuNotifier(self.cfg)
+        with patch("httpx.post", side_effect=[JsonResponse(403, {})]):
+            with self.assertRaises(RuntimeError) as cm:
+                n.send(EventMessage.from_event(fake_event()))
+        self.assertIn("发布", str(cm.exception))
+
+    def test_secret_never_leaks(self):
+        n = FeishuNotifier(self.cfg)
+        with patch("httpx.post", side_effect=[JsonResponse(400, {"code": 1, "msg": "bad SECRET-VALUE"})]):
+            with self.assertRaises(RuntimeError) as cm:
+                n.send(EventMessage.from_event(fake_event()))
+        self.assertNotIn("SECRET-VALUE", n.redact(str(cm.exception)))
+
+    def test_discover_lists_groups(self):
+        n = FeishuNotifier(self.cfg)
+        payload = {"code": 0, "data": {"items": [
+            {"chat_id": "oc_1", "name": "家人群", "description": ""},
+            {"chat_id": "oc_2", "name": "", "description": "门店"},
+        ], "has_more": False}}
+        with patch("httpx.post", return_value=self._token_resp()), \
+             patch("httpx.get", return_value=JsonResponse(200, payload)):
+            chats = n.discover_chats()
+        self.assertEqual([c["chat_id"] for c in chats], ["oc_1", "oc_2"])
+        self.assertEqual(chats[0]["name"], "家人群")
+
+
+class CustomBotErrorTests(unittest.TestCase):
+    """群机器人失败时 HTTP 仍是 200，必须看返回体；钉钉加签要算签名。"""
+
+    def test_dingtalk_error_body_is_detected(self):
+        n = CustomBotNotifier({"provider": "dingtalk", "webhook_url": "https://oapi.dingtalk.com/robot/send?access_token=x"})
+        with patch("httpx.post", return_value=JsonResponse(200, {"errcode": 310000, "errmsg": "sign not match"})):
+            with self.assertRaises(RuntimeError) as cm:
+                n.send(EventMessage.from_event(fake_event()))
+        self.assertIn("310000", str(cm.exception))
+        self.assertIn("加签", str(cm.exception))
+
+    def test_wecom_error_body_is_detected(self):
+        n = CustomBotNotifier({"provider": "wecom", "webhook_url": "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=x"})
+        with patch("httpx.post", return_value=JsonResponse(200, {"errcode": 93000, "errmsg": "invalid webhook url"})):
+            with self.assertRaises(RuntimeError) as cm:
+                n.send(EventMessage.from_event(fake_event()))
+        self.assertIn("93000", str(cm.exception))
+
+    def test_success_body_passes(self):
+        n = CustomBotNotifier({"provider": "wecom", "webhook_url": "https://x"})
+        with patch("httpx.post", return_value=JsonResponse(200, {"errcode": 0, "errmsg": "ok"})):
+            n.send(EventMessage.from_event(fake_event()))  # 不应抛异常
+
+    def test_dingtalk_signing_appends_timestamp_and_sign(self):
+        n = CustomBotNotifier({"provider": "dingtalk", "webhook_url": "https://oapi.dingtalk.com/robot/send?access_token=x",
+                               "secret": "SECabc"})
+        with patch("httpx.post", return_value=JsonResponse(200, {"errcode": 0})) as p:
+            n.send(EventMessage.from_event(fake_event()))
+        url = p.call_args.args[0]
+        self.assertIn("timestamp=", url)
+        self.assertIn("sign=", url)
+        self.assertTrue(url.startswith("https://oapi.dingtalk.com/robot/send?access_token=x&"))
+
+    def test_no_secret_means_no_signing(self):
+        n = CustomBotNotifier({"provider": "dingtalk", "webhook_url": "https://x?access_token=1"})
+        with patch("httpx.post", return_value=JsonResponse(200, {"errcode": 0})) as p:
+            n.send(EventMessage.from_event(fake_event()))
+        self.assertEqual(p.call_args.args[0], "https://x?access_token=1")
+
+    def test_wecom_ignores_secret(self):
+        n = CustomBotNotifier({"provider": "wecom", "webhook_url": "https://x", "secret": "SECabc"})
+        with patch("httpx.post", return_value=JsonResponse(200, {"errcode": 0})) as p:
+            n.send(EventMessage.from_event(fake_event()))
+        self.assertEqual(p.call_args.args[0], "https://x")
+
+
+class OneBotTests(unittest.TestCase):
+    """OneBot 失败也是 HTTP 200；access_token 要同时走 header 和 query。"""
+
+    def test_retcode_failure_is_detected(self):
+        n = LocalBridgeNotifier({"preset": "cqhttp", "url": "http://127.0.0.1:3000", "group_id": "1"})
+        resp = JsonResponse(200, {"status": "failed", "retcode": 100, "errmsg": "群不存在"})
+        with patch("httpx.post", return_value=resp):
+            with self.assertRaises(RuntimeError) as cm:
+                n.send(EventMessage.from_event(fake_event()))
+        self.assertIn("100", str(cm.exception))
+        self.assertIn("群不存在", str(cm.exception))
+
+    def test_retcode_zero_passes(self):
+        n = LocalBridgeNotifier({"preset": "cqhttp", "url": "http://127.0.0.1:3000", "group_id": "1"})
+        with patch("httpx.post", return_value=JsonResponse(200, {"status": "ok", "retcode": 0})):
+            n.send(EventMessage.from_event(fake_event()))
+
+    def test_access_token_sent_in_header_and_query(self):
+        n = LocalBridgeNotifier({"preset": "cqhttp", "url": "http://127.0.0.1:3000", "user_id": "1",
+                                 "access_token": "TOKEN-123"})
+        with patch("httpx.post", return_value=JsonResponse(200, {"status": "ok", "retcode": 0})) as p:
+            n.send(EventMessage.from_event(fake_event()))
+        self.assertEqual(p.call_args.kwargs["headers"]["Authorization"], "Bearer TOKEN-123")
+        self.assertEqual(p.call_args.kwargs["params"]["access_token"], "TOKEN-123")
+
+    def test_401_hints_at_token(self):
+        n = LocalBridgeNotifier({"preset": "cqhttp", "url": "http://127.0.0.1:3000", "group_id": "1"})
+        with patch("httpx.post", return_value=JsonResponse(401, {})):
+            with self.assertRaises(RuntimeError) as cm:
+                n.send(EventMessage.from_event(fake_event()))
+        self.assertIn("access_token", str(cm.exception))
+
+    def test_generic_bridge_does_not_require_ids(self):
+        n = LocalBridgeNotifier({"preset": "generic", "url": "http://127.0.0.1:18080/send"})
+        self.assertTrue(n.enabled)
+        with patch("httpx.post", return_value=JsonResponse(200, {"anything": 1})) as p:
+            n.send(EventMessage.from_event(fake_event()))
+        self.assertEqual(p.call_args.args[0], "http://127.0.0.1:18080/send")
+
+    def test_legacy_feishu_preset_still_works_as_generic(self):
+        # 老配置里的 preset: feishu / openclaw 不能因此失效
+        for preset in ("feishu", "openclaw"):
+            n = LocalBridgeNotifier({"preset": preset, "url": "http://127.0.0.1:18080/send"})
+            self.assertTrue(n.enabled, preset)
+            with patch("httpx.post", return_value=JsonResponse(200, {})) as p:
+                n.send(EventMessage.from_event(fake_event()))
+            self.assertEqual(p.call_args.args[0], "http://127.0.0.1:18080/send")
 
 
 if __name__ == "__main__":

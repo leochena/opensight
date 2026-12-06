@@ -21,6 +21,7 @@ from .config import settings
 from .database import SessionLocal, init_db
 from .events import cleanup as cleanup_events
 from .notifiers import CHANNEL_FIELDS, dispatch_test, notifier_names, public_cfg, update_cfg
+from .notifiers.feishu import FeishuNotifier
 from .notifiers.telegram import TelegramNotifier
 from .onvif import build_source_for_camera
 from .recognition import engine, pet_engine
@@ -588,6 +589,26 @@ def telegram_discover(payload: dict):
         log.warning("Telegram getMe 失败: %s", n.redact(str(e)))
     # 没有会话不算错误：把机器人身份一并返回，界面据此给出可点击的对话入口
     return {"chats": chats, "bot": bot}
+
+
+@app.post("/api/notifications/feishu/discover")
+def feishu_discover(payload: dict):
+    """列出该飞书自建应用机器人所在的群，供界面一键选 chat_id。
+
+    用界面上填的 App ID / App Secret 立即查询，无需先保存；全程本机出站。
+    前提：应用已开启机器人能力、已开通 im:chat（或 im:chat:readonly）权限并发布版本，
+    且机器人已被拉进至少一个群（官方接口不返回单聊）。
+    """
+    app_id = str((payload or {}).get("app_id", "") or "").strip()
+    app_secret = str((payload or {}).get("app_secret", "") or "").strip()
+    if not app_id or not app_secret:
+        raise HTTPException(400, "请先填写 App ID 和 App Secret")
+    n = FeishuNotifier({"app_id": app_id, "app_secret": app_secret})
+    try:
+        chats = n.discover_chats()
+    except Exception as e:
+        raise HTTPException(400, f"获取失败：{n.redact(str(e))}")
+    return {"chats": chats}
 
 
 @app.put("/api/notifications")

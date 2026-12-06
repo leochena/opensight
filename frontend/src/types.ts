@@ -106,3 +106,10 @@ export interface TelegramBot {
   username: string
   name: string
 }
+
+/** 飞书机器人所在的群（自动发现），用于一键选 chat_id */
+export interface FeishuChat {
+  chat_id: string
+  name: string
+  description: string
+}

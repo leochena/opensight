@@ -1,4 +1,4 @@
-import type { Camera, Config, Gallery, NotificationsResponse, OnvifDevice, Person, ScanDevice, ScanResult, SightEvent, TelegramBot, TelegramChat } from './types'
+import type { Camera, Config, FeishuChat, Gallery, NotificationsResponse, OnvifDevice, Person, ScanDevice, ScanResult, SightEvent, TelegramBot, TelegramChat } from './types'
 
 const B = '/api'
 
@@ -83,6 +83,12 @@ export const api = {
     req<{ chats: TelegramChat[]; bot: TelegramBot }>('/notifications/telegram/discover', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bot_token: botToken }),
+    }),
+  /** 用界面上填的 App ID / App Secret 列出机器人所在的群，免去手动找 chat_id */
+  discoverFeishuChats: (appId: string, appSecret: string) =>
+    req<{ chats: FeishuChat[] }>('/notifications/feishu/discover', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app_id: appId, app_secret: appSecret }),
     }),
   saveNotifications: (payload: Record<string, Record<string, any>>) =>
     req<NotificationsResponse>('/notifications', {

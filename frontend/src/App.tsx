@@ -798,24 +798,29 @@ function Events() {
 /* ---------------- 设置（告警通道） ---------------- */
 const NOTIFIER_LABELS: Record<string, string> = {
   telegram: 'Telegram（推荐，个人最省事）',
-  custom_bot: '企业微信 / 钉钉 群机器人',
-  local_bridge: '本地长连接机器人（飞书 / QQ / 微信 / 自建）',
+  feishu: '飞书（自建应用机器人）',
+  custom_bot: '企业微信 / 钉钉 / 飞书 群机器人',
+  local_bridge: '本地桥接器（QQ OneBot / 自建本地 HTTP）',
   webhook: '自定义 Webhook（自己写接收端）',
   mqtt: 'MQTT',
 }
 
 const NOTIFIER_HINTS: Record<string, string> = {
   telegram: '在 Telegram 里找 @BotFather 发 /newbot，复制它给你的 token 填进来；然后给你自己的机器人随便发一条消息，点「自动获取」选会话即可。全程不需要域名。',
-  custom_bot: '企业微信 / 钉钉的群设置里有"群机器人"，复制它给的 Webhook URL 粘贴即可。飞书请用下面的「本地长连接机器人」。',
-  local_bridge: '机器人本体跑在你自己的电脑上、由它连平台，互照 只把消息 POST 到本机地址，所以不需要域名。飞书可用官方 SDK 的长连接模式。',
+  feishu: '在飞书开放平台创建企业自建应用，开启「机器人」能力，开通 im:message（发消息）与 im:chat（列群）权限并发布版本；把机器人拉进要收告警的群，填 App ID + App Secret，点「自动获取」选群即可。不需要域名，也不需要在本机跑任何程序。',
+  custom_bot: '在企业微信 / 钉钉 / 飞书群里添加"自定义机器人"，复制它给的 Webhook URL 粘贴即可。钉钉如果开了"加签"安全设置，要把 SEC 开头的密钥填进下方；只想要一个 URL、且已有群，用这个最省事。',
+  local_bridge: 'QQ 用 OneBot 实现（NapCat / LLOneBot / Lagrange）：机器人跑在你自己的电脑上，互照 只把消息 POST 到它的本机地址，所以不需要域名。若实现端配了 access_token，这里要填同一个值。其他本地 Agent（如 OpenClaw）选"自定义本地 HTTP"。',
   webhook: '你自己写一个接收地址。填 127.0.0.1 就是完全本地，不需要域名；只有想让外网访问时才需要公网地址。',
   mqtt: '需要你自己有 broker（如 EMQX / Mosquitto）；topic 留空用默认 opensight/events。',
 }
 
 const FIELD_LABELS: Record<string, string> = {
   bot_token: 'Bot Token', chat_id: 'Chat ID', include_photo: '附带命中快照',
-  provider: '平台', webhook_url: 'Webhook URL',
+  app_id: 'App ID', app_secret: 'App Secret',
+  receive_id_type: '接收者 ID 类型', receive_id: '接收者 ID',
+  provider: '平台', webhook_url: 'Webhook URL', secret: '加签密钥（钉钉，SEC 开头；未启用加签留空）',
   preset: '协议', url: '地址', user_id: 'QQ 号（私聊）', group_id: '群号（优先）',
+  access_token: 'access_token（实现端配了才填）',
   host: 'Broker 地址', port: '端口', topic: '主题', username: '用户名', password: '密码',
 }
 
@@ -830,6 +835,8 @@ function SettingsPage() {
   const [tgChats, setTgChats] = useState<any[]>([])
   const [tgBot, setTgBot] = useState<{ id: string; username: string; name: string } | null>(null)
   const [tgHint, setTgHint] = useState('')
+  const [fsChats, setFsChats] = useState<any[]>([])
+  const [fsHint, setFsHint] = useState('')
 
   const load = useCallback(() => {
     api.getNotifications().then(r => {
@@ -898,6 +905,25 @@ function SettingsPage() {
     } finally { setBusyFor('tg_discover', false) }
   }
 
+  const discoverFs = async () => {
+    const appId = String(channels.feishu?.app_id || '').trim()
+    const appSecret = String(channels.feishu?.app_secret || '').trim()
+    if (!appId || !appSecret || appSecret === '••••••') {
+      setFsHint('请先填写 App ID 和 App Secret（App Secret 若显示为圆点，说明已保存但未修改，直接点「自动获取」即可）')
+      return
+    }
+    setBusyFor('fs_discover', true); setFsHint('')
+    try {
+      const r = await api.discoverFeishuChats(appId, appSecret)
+      setFsChats(r.chats || [])
+      setFsHint(r.chats?.length
+        ? `找到 ${r.chats.length} 个群，点选即可填入`
+        : '没有找到群。请确认：应用已开启机器人能力、已开通 im:chat 权限并发布版本，且机器人已被拉进至少一个群（官方接口不返回单聊）。')
+    } catch (e: any) {
+      setFsChats([]); setFsHint(e.message)
+    } finally { setBusyFor('fs_discover', false) }
+  }
+
   return (
     <section>
       <div className="page-head">
@@ -942,10 +968,12 @@ function SettingsPage() {
                           </label>
                         )
                       }
-                      if (f === 'provider' || f === 'preset') {
+                      if (f === 'provider' || f === 'preset' || f === 'receive_id_type') {
                         const opts = f === 'provider'
-                          ? [['wecom', '企业微信'], ['dingtalk', '钉钉'], ['generic', '通用 JSON']]
-                          : [['openclaw', 'OpenClaw / 自建'], ['feishu', '飞书（长连接）'], ['cqhttp', 'go-cqhttp / NapCat / Lagrange（QQ）'], ['generic', '通用 JSON']]
+                          ? [['wecom', '企业微信'], ['dingtalk', '钉钉'], ['feishu', '飞书群自定义机器人'], ['generic', '通用 JSON']]
+                          : f === 'receive_id_type'
+                            ? [['chat_id', 'chat_id（群，点下方「自动获取」选）'], ['open_id', 'open_id（用户）'], ['user_id', 'user_id（用户）'], ['union_id', 'union_id（用户）'], ['email', 'email（用户邮箱）']]
+                            : [['cqhttp', 'QQ OneBot v11（NapCat / LLOneBot / Lagrange）'], ['generic', '自定义本地 HTTP（OpenClaw 等本地 Agent）']]
                         return (
                           <label key={f}>{label}
                             <select value={cfg[f] ?? opts[0][0]} onChange={e => setField(ch, f, e.target.value)}>
@@ -993,6 +1021,37 @@ function SettingsPage() {
                             )}
                           </div>
                         )
+                      }
+                      if (ch === 'feishu' && f === 'receive_id') {
+                        return (
+                          <div key={f}>
+                            <label>{label}
+                              <input
+                                type="text"
+                                value={cfg[f] ?? ''}
+                                placeholder="点下方「自动获取」选群；推给个人则手填 open_id / user_id / 邮箱"
+                                onChange={e => setField(ch, f, e.target.value)}
+                              />
+                            </label>
+                            <button className="btn sm notif-discover" onClick={discoverFs} disabled={busy.fs_discover}>
+                              <RefreshCw size={13} />{busy.fs_discover ? '查询中…' : '自动获取群列表'}
+                            </button>
+                            {fsHint && <p className="muted small notif-hint">{fsHint}</p>}
+                            {fsChats.length > 0 && (
+                              <div className="tg-chat-list">
+                                {fsChats.map(c => (
+                                  <button className="tg-chat" key={c.chat_id} onClick={() => { setField(ch, 'receive_id_type', 'chat_id'); setField(ch, 'receive_id', c.chat_id); setFsChats([]); setFsHint('已填入群 chat_id，记得点保存') }}>
+                                    <strong>{c.name || c.chat_id}</strong>
+                                    <span className="muted small">{c.chat_id}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      }
+                      if (ch === 'custom_bot' && f === 'secret' && (cfg.provider ?? 'wecom') !== 'dingtalk') {
+                        return null  // 只有钉钉有加签，其他平台不显示这个字段
                       }
                       return (
                         <label key={f}>{label}

@@ -7,14 +7,15 @@
 | 方式 | 谁主动发起连接 | 你是否需要公网 IP / 域名 / 内网穿透 |
 | --- | --- | --- |
 | Telegram Bot | 互照 → `api.telegram.org`（出站 HTTPS） | **不需要** |
-| 企业微信 / 钉钉 / 飞书群机器人 | 互照 → 平台给的 Webhook URL（出站 POST） | **不需要** |
-| QQ / 微信本地机器人（OpenClaw、go-cqhttp、NapCat、Lagrange） | 机器人本体 → 平台长连接 / 反向 WS；互照 → `127.0.0.1`（本机 HTTP） | **不需要** |
+| 飞书自建应用（App ID + App Secret） | 互照 → `open.feishu.cn`（出站 HTTPS） | **不需要** |
+| 企业微信 / 钉钉 / 飞书群自定义机器人 | 互照 → 平台给的 Webhook URL（出站 POST） | **不需要** |
+| QQ 本地机器人（NapCat / LLOneBot / Lagrange 等 OneBot 实现） | 机器人本体 → 平台长连接 / 反向 WS；互照 → `127.0.0.1`（本机 HTTP） | **不需要** |
 | 传统 Webhook，接收方是公网服务 | 互照 → 你的公网地址 | **需要**（域名或公网 IP + 端口，通常还要 HTTPS） |
 | 传统 Webhook，接收方是本机服务（Home Assistant / Node-RED） | 互照 → `127.0.0.1:端口` | **不需要** |
 
 两个容易混的点：
 
-1. **"Bot 不需要域名"的原因是连接方向反过来了。** Telegram 的 long polling、QQ 官方机器人的反向 WebSocket，都是你本机的客户端主动连出去，平台不需要找到你。OpenClaw 这类本地 Agent 同理。
+1. **"Bot 不需要域名"的原因是连接方向反过来了。** 飞书开放平台、Telegram、群机器人都是 互照 主动连出去，平台不需要找到你；QQ 这类没有开放推送接口的平台，则由你本机的机器人程序主动连出去。
 2. **互照 只发告警、不收指令，所以连 long polling 都用不上。** `sendMessage` / 群机器人 Webhook 都是纯出站请求；long polling（`getUpdates`）只在机器人需要"接收并响应用户命令"时才需要。也就是说，这里的配置比普通聊天机器人还简单：一个 token 或一个 URL 就够了。
 
 因此 互照 的默认推荐是 **Telegram（全球可用）或群机器人 + 本地桥接器**；传统 Webhook 保留为高级选项。
@@ -103,9 +104,46 @@ notifications:
 
 ---
 
-## 2. 企业微信 / 钉钉 群机器人
+## 2. 飞书（自建应用机器人，App ID + App Secret）
 
-在企业微信群 / 钉钉群 / 飞书群里添加一个"自定义机器人"，复制它给出的 Webhook URL，然后：
+**只要 App ID 和 App Secret，不需要域名、不需要在本机跑任何程序。** 和 Telegram 一样，是 互照 主动连 `open.feishu.cn`。
+
+### 五步配置
+
+1. 打开[飞书开放平台](https://open.feishu.cn/) → 创建**企业自建应用**。
+2. 「应用能力」→ 添加**机器人**能力（不开这个，发消息会报 `232025`）。
+3. 「权限管理」→ 开通应用身份权限：
+   - 发消息：`im:message`（或 `im:message:send_as_bot`）
+   - 界面「自动获取群列表」要用：`im:chat`（或 `im:chat:readonly`）
+   - 想让告警附带命中截图：`im:resource`
+4. 「版本管理与发布」→ 创建版本并发布。**未发布 / 未审批的应用调 API 会 403。**
+5. 把机器人拉进要接收告警的群（群设置 → 群机器人 → 添加），或在管理后台把用户加进应用可用范围。
+
+然后在「设置」页勾选「飞书（自建应用机器人）」，填 App ID（`cli_` 开头）和 App Secret，点「自动获取群列表」→ 点选群 → 保存 →「测试此通道」。
+
+```yaml
+notifications:
+  feishu:
+    enabled: true
+    app_id: "cli_a7xxxxxxxxxxxx"
+    app_secret: "你的 App Secret"
+    receive_id_type: chat_id      # chat_id | open_id | user_id | union_id | email
+    receive_id: "oc_xxxxxxxxxxxx" # 群 chat_id，或用户的 open_id / user_id / 邮箱
+    include_photo: true           # 附带命中截图（需 im:resource 权限）
+```
+
+### 常见疑问
+
+- **要不要用官方 SDK 的长连接？** 不要。`lark-oapi` 的 ws 长连接只在你要"接收用户发给机器人的指令 / 事件"时才需要；只推送告警直接调 HTTP 接口即可，本机不用跑程序。
+- **能不能推给个人而不是群？** 能。把 `receive_id_type` 改成 `open_id` / `user_id` / `email` 并填对应 ID。注意官方"群列表"接口**不返回单聊**，所以「自动获取」只列群。
+- **发图怎么实现？** 先 `POST /open-apis/im/v1/images`（`image_type=message`）拿 `image_key`，再发一条 `msg_type=image` 消息；`content` 必须是 JSON **字符串**。互照 已自动处理这两步。
+- **和"飞书群自定义机器人"有什么区别？** 群自定义机器人只要一个 Webhook URL（见下一节的 `custom_bot`），但必须先有个群、且不能推给个人；自建应用更灵活，也支持发图。
+
+---
+
+## 3. 企业微信 / 钉钉 / 飞书 群自定义机器人
+
+在企业微信群 / 钉钉群 / 飞书群里添加"自定义机器人"，复制它给出的 Webhook URL：
 
 ```yaml
 notifications:
@@ -113,45 +151,52 @@ notifications:
     enabled: true
     provider: wecom        # wecom | dingtalk | feishu | generic
     webhook_url: "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..."
+    secret: ""             # 仅钉钉：启用"加签"时填 SEC 开头的密钥
 ```
 
 这个 URL 是平台给你用来**往群里发消息**的，不是让你提供回调地址，所以同样不需要域名。注意不要把群机器人的 key 提交到 Git。
 
+**钉钉的安全设置三选一**（自定义关键词 / 加签 / IP 白名单）：
+
+- 选**加签**：把 SEC 开头的密钥填进 `secret`，互照 会按 `timestamp + "\n" + secret` 做 HmacSHA256 → base64 → urlEncode，拼到 URL 上；
+- 选**关键词**：消息里必须含该关键词才会发出去 —— 把关键词设成 `互照` 即可（告警正文本来就带"互照"）；
+- 选 **IP 白名单**：填你运行 互照 的机器 IP。
+
+这类接口**失败时 HTTP 状态码通常还是 200**，错误在返回体里（钉钉 / 企微 `errcode`、飞书 `code`）。互照 会解析返回体，所以"测试此通道"报成功就是真的成功。
+
 ---
 
-## 3. 飞书 / QQ / 微信：本地长连接机器人
+## 4. QQ（OneBot v11）与本地桥接器
 
-飞书、QQ、微信都能用**长连接**方式接入，核心思路一致：机器人程序跑在你自己的电脑上、由它主动连平台，**互照 只把消息 POST 到本机地址**，所以你不需要域名、公网 IP 或内网穿透。
+QQ 没有面向个人的官方推送接口，可行做法是在同一台机器上跑一个 OneBot 实现，由它连 QQ、互照 只 POST 到它的本机地址 —— 不需要域名。
 
-### 飞书（长连接）
-
-飞书开放平台的自建应用支持长连接模式（官方 Python SDK `lark-oapi` 的 `ws` 客户端），不需要配置回调地址、不需要公网域名。做法：
-
-1. 在[飞书开放平台](https://open.feishu.cn/)创建企业自建应用，开启机器人能力。
-2. 在你自己电脑上跑一个用 `lark-oapi` 长连接的最小客户端，它收到本机 HTTP 请求后调用飞书发消息接口。
-3. 在「设置」页选 `本地长连接机器人` → 协议选「飞书（长连接）」，地址填这个客户端的本机地址。
+主流实现：**NapCat**、**LLOneBot**、**Lagrange**（go-cqhttp 已归档停更，不建议新用）。
 
 ```yaml
 notifications:
   local_bridge:
     enabled: true
-    preset: feishu
-    url: "http://127.0.0.1:你的端口/notify"
+    preset: cqhttp
+    url: "http://127.0.0.1:3000"   # 端口以实现端「HTTP 服务器」里显示的为准
+    user_id: "12345678"            # 私聊目标 QQ
+    group_id: ""                   # 填了则发群，优先于 user_id
+    access_token: ""               # 实现端配了 access_token 才填，要填同一个值
 ```
 
-> 飞书也有"群机器人 Webhook"方式，但那需要你有一个群；个人自用推荐上面的长连接模式，更灵活也不依赖群。
+要点：
 
-### QQ / 微信（go-cqhttp / NapCat / Lagrange 等）
+- 互照 调用 `/send_private_msg` 或 `/send_group_msg`；
+- `access_token` 会同时用 `Authorization: Bearer` 头和 `?access_token=` 查询参数发送，兼容各类实现；实现端配了而这里不填会 401；
+- OneBot **失败也是 HTTP 200**（看 `retcode` / `status`），互照 会校验，不会假报成功；
+- 这类实现基于非官方协议，**存在账号被封与违反平台服务协议的风险**，请用小号并自行评估。
 
-QQ 和微信官方都没有"个人号 Bot + 公网回调"的友好方案。可行做法是在同一台机器上运行一个本地桥接器，由它维护与平台的长连接，互照 只跟它说本地 HTTP。
-
-### OpenClaw / 自建桥接器（通用 JSON）
+### 自定义本地 HTTP（OpenClaw 等本地 Agent）
 
 ```yaml
 notifications:
   local_bridge:
     enabled: true
-    preset: openclaw
+    preset: generic
     url: "http://127.0.0.1:你的端口/你的发送路径"
 ```
 
@@ -164,31 +209,15 @@ notifications:
 }
 ```
 
-桥接器收到后按自己的方式发到 QQ / 微信即可。如果桥接器暴露的是 WebSocket 而非本地 HTTP，请在桥接器侧加一层本地 HTTP 入口，或用它的官方发送接口填到 `url`。
-
-### go-cqhttp / NapCat / Lagrange（QQ）
-
-这些实现兼容 CQHTTP 协议，本地默认监听 `5700`：
-
-```yaml
-notifications:
-  local_bridge:
-    enabled: true
-    preset: cqhttp
-    url: "http://127.0.0.1:5700"
-    user_id: "12345678"     # 私聊目标 QQ
-    group_id: ""            # 填了则发群，优先于 user_id
-```
-
-互照 会调用 `/send_private_msg` 或 `/send_group_msg`。机器人本体用 QQ 协议主动连腾讯服务器，你这边不需要公网地址。
+桥接器收到后按自己的方式发出去即可。如果桥接器暴露的是 WebSocket 而非本地 HTTP，请在桥接器侧加一层本地 HTTP 入口。
 
 ### 微信个人号
 
-没有官方个人号 Bot API。企业微信场景请直接用上面的 `provider: wecom`；需要个人微信收消息时，只能通过你自行选择的本地桥接器接入，并自行评估账号与合规风险。
+**没有官方个人号 Bot API。** 企业微信场景请直接用上面的 `provider: wecom`；确实需要个人微信收消息时，只能自行选择本地桥接器接入，并自行评估账号封禁与合规风险。
 
 ---
 
-## 4. 传统 Webhook（高级）
+## 5. 传统 Webhook（高级）
 
 ```yaml
 notifications:
@@ -201,7 +230,7 @@ POST 的 JSON 与上面 `event` 字段一致。只有当你把接收服务架在
 
 旧版配置 `events.webhook_url` 和 `events.mqtt` 仍然兼容：只要配置文件里没有 `notifications:` 段，就会回退读取旧字段。
 
-## 5. MQTT
+## 6. MQTT
 
 ```yaml
 notifications:

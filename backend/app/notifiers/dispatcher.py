@@ -10,6 +10,7 @@ from .. import models
 from ..config import settings
 from .base import BaseNotifier, EventMessage
 from .custom_bot import CustomBotNotifier
+from .feishu import FeishuNotifier
 from .local_bridge import LocalBridgeNotifier
 from .mqtt import MQTTNotifier
 from .telegram import TelegramNotifier
@@ -23,8 +24,9 @@ NOTIFICATIONS_KEY = "notifications"
 # 敏感字段：读取时脱敏，保存时空串表示"不修改原值"
 SECRET_FIELDS = {
     "telegram": ("bot_token",),
-    "custom_bot": (),
-    "local_bridge": (),
+    "feishu": ("app_secret",),
+    "custom_bot": ("secret",),
+    "local_bridge": ("access_token",),
     "webhook": (),
     "mqtt": ("password",),
 }
@@ -94,6 +96,7 @@ def build_notifiers() -> List[BaseNotifier]:
     cfg = _notification_cfg()
     candidates: List[BaseNotifier] = [
         TelegramNotifier(cfg.get("telegram", {})),
+        FeishuNotifier(cfg.get("feishu", {})),
         CustomBotNotifier(cfg.get("custom_bot", {})),
         LocalBridgeNotifier(cfg.get("local_bridge", {})),
         WebhookNotifier(cfg.get("webhook", {})),
@@ -147,8 +150,15 @@ def dispatch_test(only: str = "") -> dict:
 # 各通道在界面展示的字段定义：字段名 -> 是否敏感
 CHANNEL_FIELDS = {
     "telegram": {"bot_token": True, "chat_id": False, "include_photo": False},
-    "custom_bot": {"provider": False, "webhook_url": False},
-    "local_bridge": {"preset": False, "url": False, "user_id": False, "group_id": False},
+    "feishu": {
+        "app_id": False, "app_secret": True, "receive_id_type": False,
+        "receive_id": False, "include_photo": False,
+    },
+    "custom_bot": {"provider": False, "webhook_url": False, "secret": True},
+    "local_bridge": {
+        "preset": False, "url": False, "user_id": False, "group_id": False,
+        "access_token": True,
+    },
     "webhook": {"url": False},
     "mqtt": {"host": False, "port": False, "topic": False, "username": False, "password": True},
 }

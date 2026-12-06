@@ -71,20 +71,32 @@ notifications:
     # 命中时若有本地快照，直接作为图片上传（仍是你主动出站）
     include_photo: true
 
-  # 企业微信 / 钉钉 / 飞书群机器人：复制群设置里的 Webhook URL 即可
+  # 飞书自建应用：只要 App ID + App Secret，纯出站，不需要域名和本地程序
+  # （应用需开启机器人能力、开通 im:message / im:chat 权限并发布版本）
+  feishu:
+    enabled: false
+    app_id: ""
+    app_secret: ""
+    receive_id_type: chat_id # chat_id | open_id | user_id | union_id | email
+    receive_id: ""          # 群 chat_id，或用户的 open_id / user_id / 邮箱
+    include_photo: true     # 附带命中截图（需 im:resource 权限）
+
+  # 企业微信 / 钉钉 / 飞书群自定义机器人：复制群设置里的 Webhook URL 即可
   custom_bot:
     enabled: false
     provider: wecom          # wecom | dingtalk | feishu | generic
     webhook_url: ""
+    secret: ""               # 仅钉钉：启用"加签"时填 SEC 开头的密钥
 
-  # 本地长连接桥接器：OpenClaw / go-cqhttp / NapCat / Lagrange
+  # 本地桥接器：QQ OneBot（NapCat / LLOneBot / Lagrange）或自定义本地 HTTP
   # 机器人本体跑在本机并主动连平台，互照 只 POST 到 127.0.0.1
   local_bridge:
     enabled: false
-    preset: openclaw         # openclaw | cqhttp | generic
-    url: "http://127.0.0.1:5700"
+    preset: generic          # cqhttp（QQ OneBot）| generic（自定义本地 HTTP）
+    url: "http://127.0.0.1:3000"
     user_id: ""              # cqhttp 私聊目标 QQ 号
     group_id: ""             # cqhttp 群号（填了则优先发群）
+    access_token: ""         # 实现端配了 access_token 才填，要填同一个值
 
   # 传统 HTTP Webhook（高级选项）
   # 只有"接收方"架在公网上时才需要域名/穿透；填 127.0.0.1 则完全本地
