@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2, Network, Github } from 'lucide-react'
+import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2, Network, Github, Settings, Send } from 'lucide-react'
 import { api } from './api'
 import StreamPlayer from './StreamPlayer'
 import type { Camera, Config, Gallery, OnvifDevice, ScanDevice, SightEvent } from './types'
 
-type Tab = 'guide' | 'dashboard' | 'galleries' | 'events' | 'privacy'
+type Tab = 'guide' | 'dashboard' | 'galleries' | 'events' | 'settings' | 'privacy'
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('guide')
@@ -35,6 +35,7 @@ export default function App() {
           <NavItem active={tab === 'dashboard'} onClick={() => setTab('dashboard')} icon={<CameraIcon size={18} />} label="实时预览" />
           <NavItem active={tab === 'galleries'} onClick={() => setTab('galleries')} icon={<Images size={18} />} label="比对库" />
           <NavItem active={tab === 'events'} onClick={() => setTab('events')} icon={<Bell size={18} />} label="事件记录" />
+          <NavItem active={tab === 'settings'} onClick={() => setTab('settings')} icon={<Settings size={18} />} label="设置" />
           <NavItem active={tab === 'privacy'} onClick={() => setTab('privacy')} icon={<ShieldCheck size={18} />} label="合规与隐私" />
         </nav>
         <div className="sidebar-foot">
@@ -53,6 +54,7 @@ export default function App() {
         {tab === 'dashboard' && <Dashboard />}
         {tab === 'galleries' && <Galleries />}
         {tab === 'events' && <Events />}
+        {tab === 'settings' && <SettingsPage />}
         {tab === 'privacy' && <Privacy />}
       </main>
     </div>
@@ -737,7 +739,7 @@ function Events() {
   )
 }
 
-/* ---------------- 合规与隐私 ---------------- */
+/* ---------------- 设置（告警通道） ---------------- */
 const NOTIFIER_LABELS: Record<string, string> = {
   telegram: 'Telegram Bot（出站，无需域名）',
   custom_bot: '企业微信 / 钉钉 / 飞书群机器人（出站）',
@@ -761,87 +763,85 @@ const FIELD_LABELS: Record<string, string> = {
   host: 'Broker 地址', port: '端口', topic: '主题', username: '用户名', password: '密码',
 }
 
-function Privacy() {
-  const [audit, setAudit] = useState<any[]>([])
-  const [msg, setMsg] = useState('')
-  const [config, setConfig] = useState<Config | null>(null)
-  const [notifiers, setNotifiers] = useState<string[]>([])
-  const [testResult, setTestResult] = useState<Record<string, string>>({})
+function SettingsPage() {
   const [channels, setChannels] = useState<Record<string, Record<string, any>>>({})
   const [fields, setFields] = useState<Record<string, Record<string, boolean>>>({})
+  const [active, setActive] = useState<string[]>([])
   const [open, setOpen] = useState<string>('')
-  const [saving, setSaving] = useState(false)
-  const [saveMsg, setSaveMsg] = useState('')
-  const [saveErr, setSaveErr] = useState('')
+  const [busy, setBusy] = useState<Record<string, boolean>>({})
+  const [result, setResult] = useState<Record<string, string>>({})
+  const [loadErr, setLoadErr] = useState('')
 
-  const loadNotifications = useCallback(() => {
+  const load = useCallback(() => {
     api.getNotifications().then(r => {
-      setChannels(r.channels); setFields(r.fields); setNotifiers(r.active || [])
-    }).catch(() => {})
+      setChannels(r.channels); setFields(r.fields); setActive(r.active || [])
+    }).catch(e => setLoadErr('读取配置失败：' + e.message))
   }, [])
 
-  useEffect(() => {
-    api.audit().then(setAudit).catch(() => {})
-    api.config().then(setConfig).catch(() => {})
-    loadNotifications()
-  }, [loadNotifications])
+  useEffect(() => { load() }, [load])
 
   const setField = (ch: string, field: string, value: any) => {
     setChannels(prev => ({ ...prev, [ch]: { ...(prev[ch] || {}), [field]: value } }))
-    setSaveMsg(''); setSaveErr('')
+    setResult(prev => ({ ...prev, [ch]: '' }))
   }
+
+  const setBusyFor = (key: string, on: boolean) => setBusy(prev => ({ ...prev, [key]: on }))
 
   const saveChannel = async (ch: string) => {
-    setSaving(true); setSaveMsg(''); setSaveErr('')
+    setBusyFor(ch, true); setResult(prev => ({ ...prev, [ch]: '' }))
     try {
       const r = await api.saveNotifications({ [ch]: channels[ch] || {} })
-      setChannels(r.channels); setNotifiers(r.active || [])
-      setSaveMsg(`${NOTIFIER_LABELS[ch]?.split('（')[0] || ch} 已保存并生效`)
+      setChannels(r.channels); setActive(r.active || [])
+      setResult(prev => ({ ...prev, [ch]: '已保存并生效' }))
     } catch (e: any) {
-      setSaveErr('保存失败：' + e.message)
-    } finally { setSaving(false) }
+      setResult(prev => ({ ...prev, [ch]: '保存失败：' + e.message }))
+    } finally { setBusyFor(ch, false) }
   }
 
-  const sendTest = () => {
-    setTestResult({})
-    api.testNotifications().then(setTestResult).catch(e => setMsg(e.message))
+  const testChannel = async (ch: string) => {
+    setBusyFor(ch, true); setResult(prev => ({ ...prev, [ch]: '' }))
+    try {
+      const r = await api.testNotifications(ch)
+      const v = r[ch]
+      if (v === 'ok') setResult(prev => ({ ...prev, [ch]: '测试消息已发送成功' }))
+      else if (v) setResult(prev => ({ ...prev, [ch]: v }))
+      else setResult(prev => ({ ...prev, [ch]: '该通道未启用，请先勾选开关并保存' }))
+    } catch (e: any) {
+      setResult(prev => ({ ...prev, [ch]: '测试失败：' + e.message }))
+    } finally { setBusyFor(ch, false) }
   }
 
-  const purge = () => {
-    if (!window.confirm('此操作将永久删除所有比对库、照片、特征与事件记录，且不可恢复。确认继续？')) return
-    api.purgeAll().then(() => { setMsg('所有本地数据已清除'); api.audit().then(setAudit) }).catch(e => setMsg(e.message))
+  const testAll = async () => {
+    setBusyFor('__all__', true)
+    try {
+      const r = await api.testNotifications()
+      setResult(r)
+    } catch (e: any) {
+      setResult({ __all__: '测试失败：' + e.message })
+    } finally { setBusyFor('__all__', false) }
   }
 
   return (
     <section>
-      <div className="page-head"><div><h1>合规与隐私</h1><p className="muted">工具中立，责任在使用者。请依法合规使用。</p></div></div>
-      <div className="card">
-        <h3>识别引擎</h3>
-        <div className="muted small">
-          人脸：{config?.engine || '-'} · 宠物：{config?.pet_engine || '-'}
-          {(config?.engine?.includes('mock') || config?.pet_engine?.includes('mock')) && (
-            <span className="warn-note"> ｜ mock 引擎仅用于验证链路，识别结果无实际意义</span>
-          )}
-        </div>
+      <div className="page-head">
+        <div><h1>设置</h1><p className="muted">配置告警通道。命中事件会推送到你启用的通道，全部由本机主动连出，不需要域名。</p></div>
+        <button className="btn" onClick={testAll} disabled={busy.__all__ || active.length === 0}>
+          <Send size={16} />{busy.__all__ ? '发送中…' : '测试全部已启用通道'}
+        </button>
       </div>
-      <div className="card">
-        <h3>使用原则</h3>
-        <ul className="principles">
-          <li>仅处理你有权处理的照片；导入他人照片前取得必要授权</li>
-          <li>在采集区域设置显著告知标识，系统已在预览叠加提示</li>
-          <li>识别结果仅为候选提示，必须由人工复核，不得作为身份认定或执法依据</li>
-          <li>不得用于秘密监控、人肉搜索或非法的身份辨识</li>
-          <li>遵守所在司法辖区法规：中国《个人信息保护法》/《人脸识别技术应用安全管理办法》、欧盟 GDPR、美国各州 BIPA 等</li>
-        </ul>
-      </div>
+
+      {loadErr && <div className="error">{loadErr}</div>}
+
       <div className="card">
         <h3>告警通道</h3>
-        <p className="muted small">在这里直接填写并启用通道，保存后立即生效，密钥只存本机、不回显。除传统 Webhook 外均由本机主动连出，不需要域名或内网穿透。</p>
+        <p className="muted small">勾选开关并点「配置」填写参数，保存后立即生效。密钥只存本机，读取时脱敏显示，留空表示不修改。配置完成后点「测试此通道」验证能否收到消息。</p>
         <div className="notif-list">
           {Object.keys(fields).map(ch => {
             const cfg = channels[ch] || {}
             const on = !!cfg.enabled
             const expanded = open === ch
+            const res = result[ch] || ''
+            const ok = res.includes('成功') || res === '已保存并生效'
             return (
               <div className={`notif-item ${on ? 'on' : ''}`} key={ch}>
                 <div className="notif-head">
@@ -889,27 +889,87 @@ function Privacy() {
                         </label>
                       )
                     })}
-                    <div className="form-actions">
-                      <button className="btn primary" onClick={() => saveChannel(ch)} disabled={saving}>{saving ? '保存中…' : '保存'}</button>
+                    <div className="notif-actions">
+                      <button className="btn primary" onClick={() => saveChannel(ch)} disabled={busy[ch]}>
+                        {busy[ch] ? '处理中…' : '保存'}
+                      </button>
+                      <button className="btn" onClick={() => testChannel(ch)} disabled={busy[ch]}>
+                        <Send size={14} />测试此通道
+                      </button>
                     </div>
+                    {res && <div className={ok ? 'ok-msg' : 'error'}>{res}</div>}
                   </div>
                 )}
               </div>
             )
           })}
         </div>
-        {saveMsg && <div className="ok-msg">{saveMsg}</div>}
-        {saveErr && <div className="error">{saveErr}</div>}
-        <div className="form-actions">
-          <button className="btn" onClick={sendTest} disabled={notifiers.length === 0}><Bell size={15} />发送测试通知</button>
+        {active.length === 0 && <p className="muted small">当前未启用任何通道，命中只会在"事件记录"页显示。勾选通道开关并保存即可启用。</p>}
+      </div>
+
+      {Object.keys(result).length > 0 && (result.__all__ || active.length > 0) && (
+        <div className="card">
+          <h3>测试结果</h3>
+          {Object.entries(result).filter(([k]) => k === '__all__' || !fields[k]).map(([k, v]) => (
+            <div key={k} className={v === 'ok' || v.includes('成功') ? 'ok-msg' : 'error'}>
+              <code>{k === '__all__' ? '全部通道' : k}</code>：{v}
+            </div>
+          ))}
         </div>
-        {notifiers.length === 0 && <p className="muted small">当前未启用任何通道，命中只会在"事件记录"页显示。勾选通道开关并保存即可启用。</p>}
-        {Object.keys(testResult).length > 0 && (
-          <div className="ok-msg">
-            {Object.entries(testResult).map(([k, v]) => <div key={k}><code>{k}</code>：{v}</div>)}
-          </div>
+      )}
+    </section>
+  )
+}
+
+/* ---------------- 合规与隐私 ---------------- */
+function Privacy() {
+  const [audit, setAudit] = useState<any[]>([])
+  const [msg, setMsg] = useState('')
+  const [config, setConfig] = useState<Config | null>(null)
+  const [notifiers, setNotifiers] = useState<string[]>([])
+
+  useEffect(() => {
+    api.audit().then(setAudit).catch(() => {})
+    api.config().then(c => { setConfig(c); setNotifiers(c.notifiers || []) }).catch(() => {})
+  }, [])
+
+  const purge = () => {
+    if (!window.confirm('此操作将永久删除所有比对库、照片、特征与事件记录，且不可恢复。确认继续？')) return
+    api.purgeAll().then(() => { setMsg('所有本地数据已清除'); api.audit().then(setAudit) }).catch(e => setMsg(e.message))
+  }
+
+  return (
+    <section>
+      <div className="page-head"><div><h1>合规与隐私</h1><p className="muted">工具中立，责任在使用者。请依法合规使用。</p></div></div>
+      <div className="card">
+        <h3>识别引擎</h3>
+        <div className="muted small">
+          人脸：{config?.engine || '-'} · 宠物：{config?.pet_engine || '-'}
+          {(config?.engine?.includes('mock') || config?.pet_engine?.includes('mock')) && (
+            <span className="warn-note"> ｜ mock 引擎仅用于验证链路，识别结果无实际意义</span>
+          )}
+        </div>
+      </div>
+      <div className="card">
+        <h3>使用原则</h3>
+        <ul className="principles">
+          <li>仅处理你有权处理的照片；导入他人照片前取得必要授权</li>
+          <li>在采集区域设置显著告知标识，系统已在预览叠加提示</li>
+          <li>识别结果仅为候选提示，必须由人工复核，不得作为身份认定或执法依据</li>
+          <li>不得用于秘密监控、人肉搜索或非法的身份辨识</li>
+          <li>遵守所在司法辖区法规：中国《个人信息保护法》/《人脸识别技术应用安全管理办法》、欧盟 GDPR、美国各州 BIPA 等</li>
+        </ul>
+      </div>
+      <div className="card">
+        <h3>当前告警通道</h3>
+        <p className="muted small">通道配置与测试在「设置」页进行。</p>
+        {notifiers.length === 0 ? (
+          <p className="muted">当前未启用任何告警通道，命中只会在"事件记录"页显示。</p>
+        ) : (
+          <ul className="principles">
+            {notifiers.map(n => <li key={n}><strong>{n}</strong> — {NOTIFIER_LABELS[n] || '自定义通道'}</li>)}
+          </ul>
         )}
-        {msg && <div className="error">{msg}</div>}
       </div>
       <div className="card">
         <h3>审计日志</h3>

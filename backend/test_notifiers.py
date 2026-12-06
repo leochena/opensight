@@ -270,5 +270,38 @@ class UiConfigTests(unittest.TestCase):
         self.assertEqual(self.dispatcher._notification_cfg()["mqtt"]["port"], 1883)
 
 
+class ChannelTestTests(unittest.TestCase):
+    """按通道测试：只向指定通道发送，未启用通道不发送。"""
+
+    def setUp(self):
+        settings.raw = {"notifications": {}}
+        settings.cfg["notifications"] = {
+            "custom_bot": {"enabled": True, "provider": "wecom", "webhook_url": "http://127.0.0.1:18081"},
+            "local_bridge": {"enabled": True, "preset": "openclaw", "url": "http://127.0.0.1:18080"},
+        }
+
+    def test_only_targets_given_channel(self):
+        with patch("httpx.post", return_value=FakeResponse()) as m:
+            result = dispatch_test(only="custom_bot")
+        self.assertEqual(result, {"custom_bot": "ok"})
+        self.assertEqual(m.call_count, 1)
+        self.assertIn("18081", m.call_args[0][0])
+
+    def test_disabled_channel_not_called(self):
+        settings.cfg["notifications"]["telegram"] = {
+            "enabled": False, "bot_token": "t", "chat_id": "c",
+        }
+        with patch("httpx.post", return_value=FakeResponse()) as m:
+            result = dispatch_test(only="telegram")
+        self.assertEqual(result, {})
+        m.assert_not_called()
+
+    def test_unknown_channel_returns_empty(self):
+        with patch("httpx.post", return_value=FakeResponse()) as m:
+            result = dispatch_test(only="nope")
+        self.assertEqual(result, {})
+        m.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

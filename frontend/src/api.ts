@@ -71,7 +71,12 @@ export const api = {
       body: JSON.stringify({ status, note }),
     }),
   cleanup: () => req<any>('/events/cleanup', { method: 'POST' }),
-  testNotifications: () => req<Record<string, string>>('/notifications/test', { method: 'POST' }),
+  /** channel 为空时测试全部已启用通道，否则只测该通道 */
+  testNotifications: (channel = '') =>
+    req<Record<string, string>>(
+      `/notifications/test${channel ? `?channel=${encodeURIComponent(channel)}` : ''}`,
+      { method: 'POST' },
+    ),
   getNotifications: () => req<NotificationsResponse>('/notifications'),
   saveNotifications: (payload: Record<string, Record<string, any>>) =>
     req<NotificationsResponse>('/notifications', {

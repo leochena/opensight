@@ -106,11 +106,16 @@ def notifier_names() -> List[str]:
     return [n.name for n in build_notifiers()]
 
 
-def dispatch(event: models.Event, test: bool = False) -> dict:
-    """返回每个已启用通道的发送结果：ok 或 error: ..."""
+def dispatch(event: models.Event, test: bool = False, only: str = "") -> dict:
+    """返回每个已启用通道的发送结果：ok 或 error: ...
+
+    only 非空时只向该通道发送（界面上的"测试此通道"用）。
+    """
     msg = EventMessage.from_event(event, test=test)
     results: dict = {}
     for n in build_notifiers():
+        if only and n.name != only:
+            continue
         try:
             n.send(msg)
             results[n.name] = "ok"
@@ -120,8 +125,11 @@ def dispatch(event: models.Event, test: bool = False) -> dict:
     return results
 
 
-def dispatch_test() -> dict:
-    """发送一条假事件，用来验证通道是否配置正确。"""
+def dispatch_test(only: str = "") -> dict:
+    """发送一条假事件，用来验证通道是否配置正确。
+
+    only 指定通道名时只测该通道；未启用或未知通道返回空结果。
+    """
     ev = models.Event(
         id=0,
         camera_id=0,
@@ -131,7 +139,7 @@ def dispatch_test() -> dict:
         created_at=datetime.now(timezone.utc).replace(tzinfo=None),
         snapshot_path="",
     )
-    return dispatch(ev, test=True)
+    return dispatch(ev, test=True, only=only)
 
 
 # ---------- 界面配置支持 ----------

@@ -478,9 +478,15 @@ def update_event_status(eid: int, payload: schemas.EventUpdate):
 
 
 @app.post("/api/notifications/test")
-def test_notifications():
-    """向所有已启用通道发送一条测试消息，用于验证配置。"""
-    return dispatch_test()
+def test_notifications(channel: str = ""):
+    """发送一条测试消息，用于验证配置。
+
+    channel 为空时测试所有已启用通道；指定通道名时只测该通道。
+    返回 {channel: "ok" | "error: ..."}，未启用时为空对象。
+    """
+    if channel and channel not in CHANNEL_FIELDS:
+        raise HTTPException(400, f"未知通道: {channel}")
+    return dispatch_test(only=channel)
 
 
 @app.get("/api/notifications")
