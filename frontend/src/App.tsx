@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight } from 'lucide-react'
+import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2 } from 'lucide-react'
 import { api } from './api'
 import StreamPlayer from './StreamPlayer'
 import type { Camera, Config, Gallery, OnvifDevice, ScanDevice, SightEvent } from './types'
@@ -49,7 +49,7 @@ export default function App() {
           <AlertTriangle size={16} />
           <span>{config?.notice_text || 'AI 辅助识别区域 · 结果仅供人工复核，不作为身份认定'}</span>
         </div>
-        {tab === 'guide' && <Guide onEnter={() => setTab('dashboard')} />}
+        {tab === 'guide' && <Guide onEnter={() => setTab('dashboard')} onNavigate={setTab} />}
         {tab === 'dashboard' && <Dashboard />}
         {tab === 'galleries' && <Galleries />}
         {tab === 'events' && <Events />}
@@ -130,13 +130,96 @@ const GUIDE_ITEMS = [
   },
 ]
 
-function Guide({ onEnter }: { onEnter: () => void }) {
+const SCENE_ICONS: Record<string, any> = {
+  shop: Store,
+  property: Building2,
+}
+
+const SCENE_ITEMS = [
+  {
+    key: 'shop',
+    title: '街边小铺 / 餐饮门店',
+    subtitle: '熟客迎宾 · 员工提醒 · 店铺安防',
+    tone: 'blue',
+    intro: '小场所最常见的用法是「认识的人来了提醒一下」。只对已告知并取得同意的员工、熟客建库，结果仅作人工复核提示。',
+    steps: [
+      '在店门、收银台等采集区域张贴显著告知牌（如「AI 辅助识别 · 人工复核」），先告知再采集。',
+      '「比对库」→ 新建「员工」或「熟客」人脸库，只导入本人同意提供的照片；宠物店可另建宠物库。',
+      '「实时预览」添加店铺摄像头（USB 摄像头或 RTSP 均可），命中后到「事件记录」由店员人工确认。',
+      '只作迎宾或管理提醒：不据此拒绝服务、不按人脸差别定价、不追踪顾客离店后的去向。',
+    ],
+    links: [
+      { label: '去建熟客 / 员工库', tab: 'galleries' as Tab, desc: '只导入已取得同意的照片' },
+      { label: '去添加店铺摄像头', tab: 'dashboard' as Tab, desc: 'USB / RTSP / ONVIF 均可接入' },
+      { label: '查看合规告知要求', tab: 'privacy' as Tab, desc: '显著标识、审计日志、数据清除' },
+    ],
+    note: '不要在顾客不知情时采集人脸；不要把识别结果当作身份认定或纠纷证据。建议设置较短留存期，定期清理过期事件。',
+  },
+  {
+    key: 'property',
+    title: '物业服务中心',
+    subtitle: '小区出入口 · 已登记住户与访客辅助提醒',
+    tone: 'purple',
+    intro: '物业场景适合对已登记的住户、物业员工与常来访客做辅助提醒，也可与「防走失」用途配合；必须由值班人员人工核实。',
+    steps: [
+      '在出入口、前台等采集区域张贴显著告知，写明用途、留存期与联系方式。',
+      '建立「住户 / 业主」「物业员工」库，照片须经本人同意；临时访客登记要明确告知，不长期留存。',
+      '摄像头接入后，命中到「事件记录」由值班人员人工核实，不自动放行或拦阻任何人。',
+      '老人儿童走失可结合「防走失」用途，命中先联系家属或报警，由警方依法处置，不自行限制他人行动。',
+    ],
+    links: [
+      { label: '去建住户 / 员工库', tab: 'galleries' as Tab, desc: '经授权后再导入照片' },
+      { label: '去添加出入口摄像头', tab: 'dashboard' as Tab, desc: '支持局域网扫描批量添加' },
+      { label: '查看审计与数据清除', tab: 'privacy' as Tab, desc: '操作留痕，可一键清除本地数据' },
+    ],
+    note: '公共区域安装人脸采集设备须为维护公共安全所必需并设显著标识；人脸信息原则上存于设备内、不得联网外传。不得用于追踪业主行踪或作为纠纷证据。',
+  },
+]
+
+function Guide({ onEnter, onNavigate }: { onEnter: () => void; onNavigate: (t: Tab) => void }) {
+  const renderCard = (item: any, Icon: any) => (
+    <div className={`guide-card ${item.tone}`} key={item.key}>
+      <div className="guide-card-head">
+        <div className="guide-icon"><Icon size={22} /></div>
+        <div>
+          <h2>{item.title}</h2>
+          <p className="muted small">{item.subtitle}</p>
+        </div>
+      </div>
+      <p className="guide-intro">{item.intro}</p>
+      <div className="guide-label">怎么做</div>
+      <ol className="guide-steps">{item.steps.map((s: string, i: number) => <li key={i}>{s}</li>)}</ol>
+      <div className="guide-label">{item.linkTitle || '官方入口'}</div>
+      <div className="guide-links">
+        {item.links.map((l: any) => l.tab ? (
+          <button className="guide-link" key={l.label} onClick={() => onNavigate(l.tab)}>
+            <span>
+              <strong>{l.label}</strong>
+              <small className="muted">{l.desc}</small>
+            </span>
+            <ArrowRight size={14} />
+          </button>
+        ) : (
+          <a className="guide-link" key={l.label} href={l.url}
+            {...(l.url.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+            <span>
+              <strong>{l.label}</strong>
+              <small className="muted">{l.desc}</small>
+            </span>
+            {l.url.startsWith('http') ? <ExternalLink size={14} /> : <Phone size={14} />}
+          </a>
+        ))}
+      </div>
+      <div className="guide-note"><Info size={14} /><span>{item.note}</span></div>
+    </div>
+  )
+
   return (
     <section>
       <div className="page-head">
         <div>
           <h1>使用引导</h1>
-          <p className="muted">这是本地辅助识别工具。涉及寻人、走失与追逃时，请优先使用下列官方渠道。</p>
+          <p className="muted">本地辅助识别工具。寻人 / 走失 / 追逃请走官方渠道；小铺与物业按下方场景配置。</p>
         </div>
         <button className="btn primary" onClick={onEnter}>进入控制台 <ArrowRight size={16} /></button>
       </div>
@@ -149,43 +232,25 @@ function Guide({ onEnter }: { onEnter: () => void }) {
         </div>
       </div>
 
-      <div className="guide-grid">
-        {GUIDE_ITEMS.map(item => {
-          const Icon = GUIDE_ICONS[item.key]
-          return (
-            <div className={`guide-card ${item.tone}`} key={item.key}>
-              <div className="guide-card-head">
-                <div className="guide-icon"><Icon size={22} /></div>
-                <div>
-                  <h2>{item.title}</h2>
-                  <p className="muted small">{item.subtitle}</p>
-                </div>
-              </div>
-              <p className="guide-intro">{item.intro}</p>
-              <div className="guide-label">怎么做</div>
-              <ol className="guide-steps">{item.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
-              <div className="guide-label">官方入口</div>
-              <div className="guide-links">
-                {item.links.map(l => (
-                  <a className="guide-link" key={l.label} href={l.url}
-                    {...(l.url.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
-                    <span>
-                      <strong>{l.label}</strong>
-                      <small className="muted">{l.desc}</small>
-                    </span>
-                    {l.url.startsWith('http') ? <ExternalLink size={14} /> : <Phone size={14} />}
-                  </a>
-                ))}
-              </div>
-              <div className="guide-note"><Info size={14} /><span>{item.note}</span></div>
-            </div>
-          )
-        })}
+      <div className="guide-section">
+        <h2 className="guide-section-title"><span className="guide-section-num">01</span>公益寻人与官方渠道</h2>
+        <p className="muted small guide-section-desc">涉及寻人、走失与追逃时，请优先使用下列官方渠道；本页只做导航，不落地人员数据。</p>
+        <div className="guide-grid">
+          {GUIDE_ITEMS.map(item => renderCard(item, GUIDE_ICONS[item.key]))}
+        </div>
+      </div>
+
+      <div className="guide-section">
+        <h2 className="guide-section-title"><span className="guide-section-num">02</span>场所适用场景</h2>
+        <p className="muted small guide-section-desc">街边小铺、物业中心等自有场所的本地辅助提醒。点击卡片内入口可直接跳转配置。</p>
+        <div className="guide-grid">
+          {SCENE_ITEMS.map(item => renderCard(item, SCENE_ICONS[item.key]))}
+        </div>
       </div>
 
       <div className="guide-disclaimer">
         <AlertTriangle size={16} />
-        <span>本页仅提供官方渠道导航，不存储、不镜像、不传播任何寻亲或追逃照片数据。项目定位为本地辅助识别工具，不内置任何人员名单。</span>
+        <span>官方渠道部分仅做导航，不存储、不镜像、不传播任何寻亲或追逃照片数据；场所场景只提供配置引导。项目定位为本地辅助识别工具，不内置任何人员名单，结果仅供人工复核。</span>
       </div>
     </section>
   )

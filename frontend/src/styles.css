@@ -34,6 +34,14 @@ nav{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .guide-card{background:#fff;border:1px solid var(--line);border-top:3px solid var(--brand);border-radius:13px;padding:18px;box-shadow:var(--shadow)}
 .guide-card.amber{border-top-color:var(--amber)}
 .guide-card.red{border-top-color:var(--danger)}
+.guide-card.blue{border-top-color:#3a6ea5}
+.guide-card.purple{border-top-color:#6f5aa8}
+.guide-card.blue .guide-icon{background:#eaf1f9;color:#3a6ea5}
+.guide-card.purple .guide-icon{background:#f0ecf8;color:#6f5aa8}
+.guide-section{margin-bottom:26px}
+.guide-section-title{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:17px}
+.guide-section-num{font-size:12px;color:var(--brand);background:var(--brand-soft);padding:3px 8px;border-radius:6px;letter-spacing:.05em}
+.guide-section-desc{margin:0 0 14px}
 .guide-card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .guide-icon{width:40px;height:40px;border-radius:10px;background:var(--brand-soft);color:var(--brand);display:flex;align-items:center;justify-content:center;flex:none}
 .guide-card.amber .guide-icon{background:var(--amber-soft);color:var(--amber)}
@@ -50,6 +58,8 @@ nav{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .guide-link strong{display:block;font-size:12.5px}
 .guide-link small{display:block;font-size:11px;line-height:1.5}
 .guide-link svg{flex:none;color:var(--sub)}
+button.guide-link{width:100%;font:inherit;text-align:left;cursor:pointer}
+button.guide-link:hover svg{color:var(--brand)}
 .guide-note{display:flex;gap:7px;align-items:flex-start;margin-top:14px;background:var(--amber-soft);color:#7d5310;border-radius:8px;padding:9px 11px;font-size:11.5px;line-height:1.6}
 .guide-card.red .guide-note{background:var(--danger-soft);color:var(--danger)}
 .guide-note svg{flex:none;margin-top:2px}
