@@ -91,3 +91,11 @@ export interface NotificationsResponse {
   /** 当前实际启用的通道名 */
   active: string[]
 }
+
+/** Telegram 自动发现的会话，用于一键选 chat_id */
+export interface TelegramChat {
+  chat_id: string
+  type: string
+  name: string
+  username: string
+}

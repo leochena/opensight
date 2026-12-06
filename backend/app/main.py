@@ -21,6 +21,7 @@ from .config import settings
 from .database import SessionLocal, init_db
 from .events import cleanup as cleanup_events
 from .notifiers import CHANNEL_FIELDS, dispatch_test, notifier_names, public_cfg, update_cfg
+from .notifiers.telegram import TelegramNotifier
 from .onvif import build_source_for_camera
 from .recognition import engine, pet_engine
 from .scan import hit_to_source, local_subnet, scan_network
@@ -497,6 +498,31 @@ def get_notifications():
         "fields": CHANNEL_FIELDS,
         "active": notifier_names(),
     }
+
+
+@app.post("/api/notifications/telegram/discover")
+def telegram_discover(payload: dict):
+    """列出最近给该 Telegram 机器人发过消息的会话，供界面一键选 chat_id。
+
+    用界面上填的 token 立即查询，无需先保存；全程本机出站，不需要域名。
+    """
+    token = str((payload or {}).get("bot_token", "") or "").strip()
+    if not token:
+        raise HTTPException(400, "请先填写 Bot Token")
+    # 用户可能直接粘贴了带空格的整段文本，提取出 token
+    if " " in token:
+        token = token.split()[-1].strip()
+    n = TelegramNotifier({"bot_token": token})
+    try:
+        chats = n.discover_chats()
+    except Exception as e:
+        raise HTTPException(400, f"获取失败：{n.redact(str(e))}")
+    if not chats:
+        raise HTTPException(
+            404,
+            "没有找到会话。请先在 Telegram 里给你的机器人（@开头的用户名）随便发一条消息，再点一次。",
+        )
+    return {"chats": chats}
 
 
 @app.put("/api/notifications")

@@ -741,19 +741,19 @@ function Events() {
 
 /* ---------------- 设置（告警通道） ---------------- */
 const NOTIFIER_LABELS: Record<string, string> = {
-  telegram: 'Telegram Bot（出站，无需域名）',
-  custom_bot: '企业微信 / 钉钉 / 飞书群机器人（出站）',
-  local_bridge: '本地长连接桥接器 OpenClaw / QQ / 微信',
-  webhook: '传统 HTTP Webhook（接收方需公网可达）',
+  telegram: 'Telegram（推荐，个人最省事）',
+  custom_bot: '企业微信 / 钉钉 群机器人',
+  local_bridge: '本地长连接机器人（飞书 / QQ / 微信 / 自建）',
+  webhook: '自定义 Webhook（自己写接收端）',
   mqtt: 'MQTT',
 }
 
 const NOTIFIER_HINTS: Record<string, string> = {
-  telegram: '向 @BotFather 申请 bot_token，把机器人拉进群或私聊后获取 chat_id。全部出站，无需域名。',
-  custom_bot: '在企业微信 / 钉钉 / 飞书群设置里复制群机器人 Webhook URL 粘贴即可。',
-  local_bridge: '机器人本体跑在本机并连平台，互照 只 POST 到本机地址。cqhttp 需填 QQ 号或群号。',
-  webhook: '接收方需公网可达；填 127.0.0.1 则完全本地，也不需要域名。',
-  mqtt: '需要已有 broker；topic 留空用默认 opensight/events。',
+  telegram: '在 Telegram 里找 @BotFather 发 /newbot，复制它给你的 token 填进来；然后给你自己的机器人随便发一条消息，点「自动获取」选会话即可。全程不需要域名。',
+  custom_bot: '企业微信 / 钉钉的群设置里有"群机器人"，复制它给的 Webhook URL 粘贴即可。飞书请用下面的「本地长连接机器人」。',
+  local_bridge: '机器人本体跑在你自己的电脑上、由它连平台，互照 只把消息 POST 到本机地址，所以不需要域名。飞书可用官方 SDK 的长连接模式。',
+  webhook: '你自己写一个接收地址。填 127.0.0.1 就是完全本地，不需要域名；只有想让外网访问时才需要公网地址。',
+  mqtt: '需要你自己有 broker（如 EMQX / Mosquitto）；topic 留空用默认 opensight/events。',
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -771,6 +771,8 @@ function SettingsPage() {
   const [busy, setBusy] = useState<Record<string, boolean>>({})
   const [result, setResult] = useState<Record<string, string>>({})
   const [loadErr, setLoadErr] = useState('')
+  const [tgChats, setTgChats] = useState<any[]>([])
+  const [tgHint, setTgHint] = useState('')
 
   const load = useCallback(() => {
     api.getNotifications().then(r => {
@@ -821,6 +823,23 @@ function SettingsPage() {
     } finally { setBusyFor('__all__', false) }
   }
 
+  const discoverTg = async () => {
+    const token = String(channels.telegram?.bot_token || '').trim()
+    if (!token) {
+      setTgHint('请先粘贴 Bot Token')
+      return
+    }
+    setBusyFor('tg_discover', true); setTgHint('')
+    try {
+      const r = await api.discoverTelegramChats(token)
+      setTgChats(r.chats || [])
+      setTgHint(r.chats?.length ? `找到 ${r.chats.length} 个会话，点选即可填入` : '')
+    } catch (e: any) {
+      setTgChats([])
+      setTgHint(e.message)
+    } finally { setBusyFor('tg_discover', false) }
+  }
+
   return (
     <section>
       <div className="page-head">
@@ -867,14 +886,42 @@ function SettingsPage() {
                       }
                       if (f === 'provider' || f === 'preset') {
                         const opts = f === 'provider'
-                          ? [['wecom', '企业微信'], ['dingtalk', '钉钉'], ['feishu', '飞书'], ['generic', '通用 JSON']]
-                          : [['openclaw', 'OpenClaw'], ['cqhttp', 'go-cqhttp / NapCat / Lagrange'], ['generic', '通用 JSON']]
+                          ? [['wecom', '企业微信'], ['dingtalk', '钉钉'], ['generic', '通用 JSON']]
+                          : [['openclaw', 'OpenClaw / 自建'], ['feishu', '飞书（长连接）'], ['cqhttp', 'go-cqhttp / NapCat / Lagrange（QQ）'], ['generic', '通用 JSON']]
                         return (
                           <label key={f}>{label}
                             <select value={cfg[f] ?? opts[0][0]} onChange={e => setField(ch, f, e.target.value)}>
                               {opts.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                             </select>
                           </label>
+                        )
+                      }
+                      if (ch === 'telegram' && f === 'chat_id') {
+                        return (
+                          <div key={f}>
+                            <label>{label}
+                              <input
+                                type="text"
+                                value={cfg[f] ?? ''}
+                                placeholder="点下方「自动获取」自动填入，也可手动填"
+                                onChange={e => setField(ch, f, e.target.value)}
+                              />
+                            </label>
+                            <button className="btn sm notif-discover" onClick={discoverTg} disabled={busy.tg_discover}>
+                              <RefreshCw size={13} />{busy.tg_discover ? '查询中…' : '自动获取'}
+                            </button>
+                            {tgHint && <p className="muted small notif-hint">{tgHint}</p>}
+                            {tgChats.length > 0 && (
+                              <div className="tg-chat-list">
+                                {tgChats.map(c => (
+                                  <button className="tg-chat" key={c.chat_id} onClick={() => { setField(ch, 'chat_id', c.chat_id); setTgChats([]); setTgHint('已填入，记得点保存') }}>
+                                    <strong>{c.name || c.username || c.chat_id}</strong>
+                                    <span className="muted small">{c.type} · {c.chat_id}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         )
                       }
                       return (

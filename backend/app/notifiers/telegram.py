@@ -37,6 +37,44 @@ class TelegramNotifier(BaseNotifier):
     def redact(self, text: str) -> str:
         return text.replace(self.token, "***") if self.token else text
 
+    def discover_chats(self) -> list[dict]:
+        """列出最近给机器人发过消息的会话，供界面一键选择 chat_id。
+
+        用户只需：填 token → 给自己的机器人发任意一条消息 → 点"自动获取"。
+        不需要去查 chat_id，也不需要域名。全程是本机出站请求。
+        """
+        if not self.token:
+            return []
+        r = httpx.get(self._url("getUpdates"), params={"limit": 50, "timeout": 0}, timeout=10)
+        r.raise_for_status()
+        data = r.json()
+        if not data.get("ok"):
+            raise RuntimeError(str(data.get("description") or "getUpdates 失败"))
+
+        seen: dict[str, dict] = {}
+        for upd in data.get("result", []) or []:
+            msg = upd.get("message") or upd.get("edited_message") or {}
+            chat = msg.get("chat") or {}
+            cid = chat.get("id")
+            if cid is None:
+                continue
+            key = str(cid)
+            if key in seen:
+                continue
+            name = (
+                chat.get("title")
+                or " ".join(x for x in (chat.get("first_name"), chat.get("last_name")) if x)
+                or chat.get("username")
+                or ""
+            )
+            seen[key] = {
+                "chat_id": key,
+                "type": chat.get("type", ""),
+                "name": name,
+                "username": chat.get("username", "") or "",
+            }
+        return list(seen.values())
+
     def send(self, msg: EventMessage) -> None:
         # 有本地快照时直接把文件传给 Telegram（依然是你主动出站上传，无需公网入口）
         if self.include_photo and msg.snapshot_path and os.path.exists(msg.snapshot_path):

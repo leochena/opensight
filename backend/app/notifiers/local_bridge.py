@@ -7,6 +7,7 @@
 
 preset:
 - openclaw  发送 {"text": ..., "event": {...}} 到自填的本地 URL
+- feishu    飞书长连接机器人：本地 SDK 客户端连平台，互照 只 POST 到它的本机地址
 - cqhttp    兼容 go-cqhttp / NapCat / Lagrange 的 /send_private_msg、/send_group_msg
 - generic   发送通用 JSON 到自填的本地 URL
 """
@@ -33,7 +34,7 @@ class LocalBridgeNotifier(BaseNotifier):
             return False
         if self.preset == "cqhttp":
             return bool(self.user_id or self.group_id)
-        return self.preset in {"openclaw", "generic"}
+        return self.preset in {"openclaw", "feishu", "generic"}
 
     def send(self, msg: EventMessage) -> None:
         if self.preset == "cqhttp":
