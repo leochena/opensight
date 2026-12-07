@@ -93,6 +93,9 @@ services:
       # 局域网扫描默认网段；留空则尝试从 host.docker.internal 推断宿主机网段
       - OPENSIGHT_LAN_SUBNET=${LAN_SUBNET:-}
       - OPENSIGHT_LOG_LEVEL=${LOG_LEVEL:-INFO}
+      # 界面「发现新版本 → 立即更新」通过 Watchtower HTTP API 触发
+      - OPENSIGHT_WATCHTOWER_URL=http://watchtower:8080
+      - OPENSIGHT_WATCHTOWER_TOKEN=${WATCHTOWER_HTTP_API_TOKEN:-mutuallight-local-update}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
@@ -128,6 +131,15 @@ services:
       - WATCHTOWER_LABEL_ENABLE=true
       # 不用滚动重启：compose 的 depends_on 与滚动重启互斥，会被 Watchtower 拒绝
       - WATCHTOWER_POLL_INTERVAL=${WATCHTOWER_POLL_INTERVAL:-3600}
+      # 开启 HTTP API，供界面「立即更新」按钮触发；同时保留每小时自动轮询
+      - WATCHTOWER_HTTP_API_ENDPOINTS=health,update,check
+      - WATCHTOWER_HTTP_API_PERIODIC_POLLS=true
+      - WATCHTOWER_HTTP_API_TOKEN=${WATCHTOWER_HTTP_API_TOKEN:-mutuallight-local-update}
+      # 让 Watchtower 按 compose 项目更新，避免替换容器时丢失 compose 元数据
+      - WATCHTOWER_COMPOSE_PROJECT=opensight=/project
       - TZ=${TZ:-Asia/Shanghai}
+    expose:
+      - "8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - .:/project:ro

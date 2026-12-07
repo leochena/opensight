@@ -94,6 +94,11 @@ docker compose pull && docker compose up -d
 
 当前运行的版本号显示在**界面左下角**，自动更新后刷新页面即可确认。
 
+新版发布后，界面顶部会显示「发现新版本」提示条，点 **立即更新** 即可让 Watchtower 马上拉取并重启（更新期间服务短暂中断 1-3 分钟，完成后页面自动刷新）。点「稍后」本次会话不再提示，10 分钟后会再检查一次。
+
+> Watchtower 直接替换容器，会丢掉部分 compose 元数据。如果以后手动执行 `docker compose` 报容器名冲突，先执行：
+> `docker rm -f mutuallight-api mutuallight-worker mutual-light-web && docker compose up -d`
+
 镜像地址：
 
 | 仓库 | 后端 | 前端 |

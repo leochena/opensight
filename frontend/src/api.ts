@@ -17,6 +17,13 @@ export const api = {
   config: () => req<Config>('/config'),
   /** 当前镜像版本（自动更新后据此确认是否已升级） */
   version: () => req<{ version: string; build: string }>('/version'),
+  /** 检查 GitHub 上是否有更新的提交，供界面提示「发现新版本」 */
+  versionCheck: (force = false) =>
+    req<{ current: string; build: string; latest: string; tag: string; update_available: boolean; error: string }>(
+      `/version/check${force ? '?force=true' : ''}`,
+    ),
+  /** 触发 Watchtower 立即拉取新镜像并重启（只允许本机浏览器） */
+  triggerUpdate: () => req<{ ok: boolean; message: string }>('/update', { method: 'POST' }),
 
   galleries: () => req<Gallery[]>('/galleries'),
   createGallery: (name: string, description: string, kind: 'face' | 'pet' = 'face') =>

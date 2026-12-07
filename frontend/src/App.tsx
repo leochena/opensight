@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2, Network, Github, Settings, Send, MessageCircle, GitBranch } from 'lucide-react'
+import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2, Network, Github, Settings, Send, MessageCircle, GitBranch, CheckCircle2 } from 'lucide-react'
 import { api } from './api'
 import StreamPlayer from './StreamPlayer'
 import type { Camera, Config, Gallery, OnvifDevice, ScanDevice, SightEvent } from './types'
@@ -89,6 +89,7 @@ export default function App() {
           <AlertTriangle size={16} />
           <span>{config?.notice_text || 'AI 辅助识别区域 · 结果仅供人工复核，不作为身份认定'}</span>
         </div>
+        <UpdateBanner onUpdated={setVersion} />
         {tab === 'guide' && <Guide onEnter={() => setTab('dashboard')} onNavigate={setTab} />}
         {tab === 'dashboard' && <Dashboard />}
         {tab === 'galleries' && <Galleries />}
@@ -102,6 +103,72 @@ export default function App() {
 
 function NavItem({ active, onClick, icon, label }: any) {
   return <button className={`nav-item ${active ? 'active' : ''}`} onClick={onClick}>{icon}<span>{label}</span></button>
+}
+
+/* ---------------- 新版本提示 + 一键更新 ---------------- */
+type VersionCheck = {
+  current: string; build: string; latest: string; tag: string
+  update_available: boolean; error: string
+}
+
+function UpdateBanner({ onUpdated }: { onUpdated: (v: string) => void }) {
+  const [check, setCheck] = useState<VersionCheck | null>(null)
+  const [dismissed, setDismissed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [done, setDone] = useState('')
+
+  useEffect(() => {
+    const load = () => { api.versionCheck().then(setCheck).catch(() => {}) }
+    load()
+    const t = setInterval(load, 10 * 60 * 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const doUpdate = async () => {
+    if (!window.confirm('更新期间服务会短暂中断（约 1-3 分钟）。确定现在更新吗？')) return
+    setBusy(true); setMsg('正在通知更新服务…'); setDone('')
+    try {
+      const before = (await api.version()).version
+      const r = await api.triggerUpdate()
+      setMsg(r.message || '已触发更新，等待容器重启…')
+      // 更新期间 API 可能短暂不可用，忽略单次失败；最多等 5 分钟
+      for (let i = 0; i < 60; i++) {
+        await new Promise(res => setTimeout(res, 5000))
+        try {
+          const v = await api.version()
+          if (v.version && v.version !== before) {
+            setDone(`已更新到 ${v.version}`)
+            setMsg('')
+            onUpdated(v.version)
+            setTimeout(() => window.location.reload(), 2500)
+            return
+          }
+        } catch { /* 容器重启中，继续等 */ }
+      }
+      setMsg('更新已触发，但还没检测到版本变化。请稍后刷新页面确认。')
+    } catch (e: any) {
+      setMsg(e?.message || '触发更新失败')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (done) return <div className="update-banner done"><CheckCircle2 size={16} /><span>{done}，页面即将自动刷新。</span></div>
+  if (!check?.update_available || dismissed) return null
+
+  return (
+    <div className="update-banner">
+      <Download size={16} />
+      <span>
+        发现新版本 {check.tag && <strong>{check.tag}</strong>}
+        {check.latest && <code>{check.latest}</code>} · 当前 {check.current}
+      </span>
+      <button className="btn primary sm" onClick={doUpdate} disabled={busy}>{busy ? '更新中…' : '立即更新'}</button>
+      <button className="btn sm" onClick={() => setDismissed(true)} disabled={busy}>稍后</button>
+      {msg && <small>{msg}</small>}
+    </div>
+  )
 }
 
 /* ---------------- 使用引导 ---------------- */

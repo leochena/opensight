@@ -8,9 +8,10 @@ import shutil
 import time
 import uuid
 from datetime import datetime
+from threading import Thread
 from typing import List
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -73,6 +74,119 @@ def get_version():
     version 由镜像构建期注入（OPENSIGHT_VERSION）；本地直接 build 时为 dev。
     """
     return {"version": settings.version, "build": settings.build}
+
+
+# 版本检查缓存：GitHub 未认证 API 每小时 60 次，别让每个页面都去打
+_VERSION_CHECK_CACHE: dict = {"at": 0.0, "data": {}}
+_GITHUB_REPO = "leochena/opensight"
+
+
+@app.get("/api/version/check")
+def check_version(force: bool = False):
+    """检查 GitHub 上是否有比当前镜像更新的提交，供界面提示「发现新版本」。
+
+    离线或 GitHub 不可达时静默返回「已是最新」，不影响正常使用。
+    """
+    now = time.time()
+    cached = _VERSION_CHECK_CACHE.get("data") or {}
+    if not force and cached and now - float(_VERSION_CHECK_CACHE.get("at") or 0) < 600:
+        return cached
+    current = settings.version
+    build = settings.build
+    result: dict = {
+        "current": current,
+        "build": build,
+        "latest": "",
+        "tag": "",
+        "update_available": False,
+        "error": "",
+    }
+    try:
+        import httpx
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "mutuallight-version-check",
+        }
+        with httpx.Client(timeout=8) as client:
+            try:
+                r = client.get(
+                    f"https://api.github.com/repos/{_GITHUB_REPO}/commits/main",
+                    headers=headers,
+                )
+                if r.status_code == 200:
+                    sha = str((r.json() or {}).get("sha") or "")
+                    result["latest"] = sha[:7]
+                    local = (build or current.replace("dev-", ""))[:7]
+                    result["update_available"] = bool(local) and local.lower() != sha[:7].lower()
+                else:
+                    result["error"] = f"GitHub 返回 {r.status_code}"
+            except Exception as e:
+                result["error"] = f"连接 GitHub 失败：{e}"
+            # 最新 tag 只用于界面展示（如 v1.2.0）
+            try:
+                t = client.get(
+                    f"https://api.github.com/repos/{_GITHUB_REPO}/tags?per_page=1",
+                    headers=headers,
+                )
+                if t.status_code == 200:
+                    items = t.json() or []
+                    if items:
+                        result["tag"] = str(items[0].get("name") or "")
+            except Exception:
+                pass
+    except Exception as e:
+        result["error"] = f"检查失败：{e}"
+    _VERSION_CHECK_CACHE["at"] = now
+    _VERSION_CHECK_CACHE["data"] = result
+    return result
+
+
+def _require_local_update(request: Request) -> None:
+    """更新会重启服务，只允许内网来源触发，避免公网暴露后被滥用。
+
+    经 Docker 端口映射访问时，后端看到的是网桥网关 IP（如 172.18.0.1），
+    所以不能只判断 127.0.0.1；这里允许所有私有 / 回环地址。
+    """
+    import ipaddress
+    xff = request.headers.get("x-forwarded-for", "")
+    ips = [x.strip() for x in xff.split(",") if x.strip()]
+    client_ip = ips[0] if ips else (request.client.host if request.client else "")
+    try:
+        allowed = ipaddress.ip_address(client_ip).is_private or ipaddress.ip_address(client_ip).is_loopback
+    except ValueError:
+        allowed = client_ip == "localhost"
+    if not allowed:
+        raise HTTPException(403, "为了安全，更新操作只允许内网访问（不要把 8080 端口暴露到公网）")
+
+
+@app.post("/api/update")
+def trigger_update(request: Request):
+    """触发 Watchtower 立刻拉取新镜像并重启（前端「立即更新」按钮）。
+
+    Watchtower 的 /v1/update 会一直等到更新完成（拉取镜像可能要好几分钟），
+    所以这里丢到后台线程，立即返回；前端靠轮询 /api/version 判断是否升级完成。
+    """
+    _require_local_update(request)
+    if not settings.watchtower_url:
+        raise HTTPException(
+            400,
+            "自动更新未启用。请在 .env 里设置 COMPOSE_PROFILES=autoupdate 后执行 docker compose up -d",
+        )
+
+    def _fire_and_forget() -> None:
+        try:
+            import httpx
+            with httpx.Client(timeout=900) as client:
+                r = client.post(
+                    f"{settings.watchtower_url}/v1/update",
+                    headers={"Authorization": f"Bearer {settings.watchtower_token}"},
+                )
+            log.info("Watchtower 更新请求返回 %s", r.status_code)
+        except Exception as e:
+            log.warning("触发 Watchtower 更新失败: %s", e)
+
+    Thread(target=_fire_and_forget, daemon=True).start()
+    return {"ok": True, "message": "已触发更新，通常 1-3 分钟完成，期间服务会短暂中断"}
 
 
 @app.get("/api/config")

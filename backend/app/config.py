@@ -80,6 +80,10 @@ class Settings:
         # 本地直接 build 时为 dev，界面据此判断是否已是最新版。
         self.version = os.getenv("OPENSIGHT_VERSION", "dev").strip() or "dev"
         self.build = os.getenv("OPENSIGHT_BUILD", "").strip()
+        # Watchtower HTTP API：前端「发现新版本 → 立即更新」按钮走这里触发。
+        # 默认空字符串表示没启用自动更新（.env 里注释掉 COMPOSE_PROFILES 时）。
+        self.watchtower_url = os.getenv("OPENSIGHT_WATCHTOWER_URL", "").strip().rstrip("/")
+        self.watchtower_token = os.getenv("OPENSIGHT_WATCHTOWER_TOKEN", "").strip()
         os.makedirs(self.data_dir, exist_ok=True)
 
     def __getitem__(self, key: str) -> Any:

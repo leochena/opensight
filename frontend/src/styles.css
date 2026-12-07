@@ -36,6 +36,14 @@ nav{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .guide-community-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .main{flex:1;margin-left:230px;padding:26px 32px 60px;max-width:1400px}
 .notice-banner{display:flex;align-items:center;gap:9px;background:var(--amber-soft);color:#8a5a12;border:1px solid #f0dcb8;padding:9px 14px;border-radius:9px;font-size:12.5px;margin-bottom:22px}
+/* 新版本提示 + 一键更新 */
+.update-banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eef4ff;border:1px solid #c9d8f5;color:#2c4a86;border-radius:9px;padding:10px 14px;font-size:12.5px;margin-bottom:16px}
+.update-banner strong{font-weight:700}
+.update-banner code{background:#fff;border:1px solid #d6e0f5;border-radius:5px;padding:1px 5px;font-size:11px}
+.update-banner .btn{margin-left:auto}
+.update-banner .btn+.btn{margin-left:0}
+.update-banner small{flex-basis:100%;color:#5a6f9e}
+.update-banner.done{background:var(--brand-soft);border-color:#cfe3dc;color:var(--brand2)}
 .page-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:16px}
 .page-head h1{font-size:23px;margin:0 0 3px}
 /* 使用引导 */
