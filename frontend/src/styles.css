@@ -18,10 +18,22 @@ nav{display:flex;flex-direction:column;gap:4px;margin-top:8px}
 .nav-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border:0;background:none;border-radius:9px;cursor:pointer;color:#48525f;font-size:14px;text-align:left}
 .nav-item:hover{background:#f3f6f5}
 .nav-item.active{background:var(--brand-soft);color:var(--brand2);font-weight:700}
-.sidebar-foot{margin-top:auto;padding:14px 8px 0;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;color:var(--sub);font-size:12px}
+.sidebar-foot{padding:14px 8px 0;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;color:var(--sub);font-size:12px}
 .dot{width:8px;height:8px;border-radius:50%}
 .dot.on{background:#2fa36b}.dot.off{background:#c0392b}
 .engine-tag{margin-left:auto;background:#eef1f5;padding:2px 7px;border-radius:6px;font-size:11px}
+.ver-tag{background:var(--brand-soft);color:var(--brand2);padding:2px 7px;border-radius:6px;font-size:11px;font-weight:600}
+/* 侧边栏社区 / 仓库图标 */
+.sidebar-links{margin-top:auto;display:flex;align-items:center;gap:6px;padding:0 8px 10px}
+.side-icon{width:30px;height:30px;border:1px solid var(--line);background:#fff;color:#5b6672;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;text-decoration:none}
+.side-icon:hover{border-color:var(--brand);background:var(--brand-soft);color:var(--brand2)}
+.side-tip{margin:0 8px 10px;padding:7px 9px;border-radius:8px;background:var(--brand-soft);color:var(--brand2);font-size:11.5px;line-height:1.5}
+/* 引导页交流群 */
+.guide-community{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px 22px;box-shadow:var(--shadow)}
+.guide-community-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.guide-community-head h2{margin:0;font-size:16px}
+.guide-community-head p{margin:2px 0 0}
+.guide-community-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .main{flex:1;margin-left:230px;padding:26px 32px 60px;max-width:1400px}
 .notice-banner{display:flex;align-items:center;gap:9px;background:var(--amber-soft);color:#8a5a12;border:1px solid #f0dcb8;padding:9px 14px;border-radius:9px;font-size:12.5px;margin-bottom:22px}
 .page-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;gap:16px}
@@ -101,7 +113,8 @@ input:focus,select:focus{outline:none;border-color:var(--brand)}
 .onvif-device{display:flex;flex-direction:column;gap:2px;text-align:left;border:1px solid var(--line);background:#f8fafc;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:12.5px;color:var(--ink)}
 .onvif-device:hover{border-color:var(--brand);background:var(--brand-soft)}
 .onvif-device span{color:var(--sub);font-size:11.5px}
-.page-head-actions{display:flex;gap:9px;align-items:center}
+.page-head-actions{display:flex;gap:9px;align-items:center;flex:none}
+.page-head-actions .btn,.page-head>.btn{white-space:nowrap;flex:none}
 .scan-card{max-width:720px}
 .scan-protocols{display:flex;align-items:center;gap:16px;margin:2px 0 12px}
 .scan-protocols .muted{margin:0}
@@ -192,4 +205,4 @@ label.scan-device>input{width:auto;margin-top:3px}
 .audit-list{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto}
 .audit-row{display:grid;grid-template-columns:150px 1fr auto;gap:12px;padding:6px 0;border-bottom:1px solid #f0f2f5;font-size:12px}
 .audit-row code{color:var(--brand2)}
-@media(max-width:900px){.sidebar{width:64px}.brand-sub,.nav-item span,.sidebar-foot span{display:none}.main{margin-left:64px}.two-col{grid-template-columns:1fr}}
+@media(max-width:900px){.sidebar{width:64px}.brand-sub,.nav-item span,.sidebar-foot span{display:none}.main{margin-left:64px}.two-col{grid-template-columns:1fr}.sidebar-links{justify-content:center;flex-wrap:wrap;padding:0 4px 10px}.side-tip{display:none}}

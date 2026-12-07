@@ -21,6 +21,13 @@ RUN python bake_models.py
 ENV OPENSIGHT_MODEL_DIR=/opt/opensight/models \
     INSIGHTFACE_ROOT=/opt/opensight/insightface
 
+# 版本信息由 CI 构建时传入（--build-arg APP_VERSION=1.2.3），
+# 界面「设置」页据此显示当前版本，方便确认 Watchtower 自动更新是否生效。
+ARG APP_VERSION=dev
+ARG APP_BUILD=""
+ENV OPENSIGHT_VERSION=${APP_VERSION} \
+    OPENSIGHT_BUILD=${APP_BUILD}
+
 COPY app /app/app
 
 EXPOSE 8000

@@ -80,6 +80,31 @@ docker compose up -d
 
 详见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。告警通道（含"为什么不需要域名"）见 [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md)。宠物识别见 [docs/PETS.md](docs/PETS.md)。
 
+### 自动更新（默认开启）
+
+镜像由 GitHub Actions 自动构建推送（推 `main` 更新 `latest`，打 `v*` 标签额外推语义化版本）。compose 内置 Watchtower，**默认每小时检查一次**，发现新版本会自动拉取并滚动重启 `api` / `worker` / `web`（不会动 `go2rtc`）。
+
+自动更新靠 `.env` 里的 `COMPOSE_PROFILES=autoupdate` 启用（`.env.example` 已配好，按上面步骤 `cp .env.example .env` 即生效）。
+
+```bash
+# 关闭自动更新：把 .env 里的 COMPOSE_PROFILES 改成空，或
+docker compose stop watchtower
+
+# 手动更新
+docker compose pull && docker compose up -d
+```
+
+当前运行的版本号显示在**界面左下角**，自动更新后刷新页面即可确认。
+
+镜像地址：
+
+| 仓库 | 后端 | 前端 |
+|---|---|---|
+| Docker Hub（国内推荐） | `<用户名>/opensight-backend` | `<用户名>/opensight-web` |
+| GitHub Container Registry | `ghcr.io/leochena/opensight-backend` | `ghcr.io/leochena/opensight-web` |
+
+默认地址是 ghcr.io；国内直连偏慢时，在 `.env` 里把 `BACKEND_IMAGE` / `WEB_IMAGE` 改成 Docker Hub 地址即可。仓库自带的 workflow 会同时推两个仓库（需在 GitHub 仓库 Settings → Secrets 里配 `DOCKERHUB_USERNAME` 与 `DOCKERHUB_TOKEN`；没配时自动跳过，不影响 ghcr 推送）。
+
 ---
 
 ## 合规声明（重要）
@@ -114,6 +139,19 @@ docker compose up -d
 **联系方式**：在本仓库 [Issues](https://gitee.com/laochendeai/opensight/issues) 留言，说明数据来源、授权范围与接口形式即可；也欢迎直接提交 Pull Request。
 
 > 你贡献的每一步，都是在帮某个人回家。
+
+---
+
+## 社区与交流
+
+| 渠道 | 地址 |
+|---|---|
+| QQ 交流群 | **180096**（在 QQ 内搜索群号申请加入） |
+| Telegram 交流群 | https://t.me/+eIzfrTPgQupkNjg1 |
+| Gitee 仓库 | https://gitee.com/laochendeai/opensight |
+| GitHub 仓库（主仓库） | https://github.com/leochena/opensight |
+
+程序界面**左下角图标**与「使用引导」页都放了这些入口，点 QQ 图标会自动复制群号。
 
 ---
 

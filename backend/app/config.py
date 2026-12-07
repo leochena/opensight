@@ -76,6 +76,10 @@ class Settings:
         self.insightface_root = os.getenv("INSIGHTFACE_ROOT", "/opt/opensight/insightface")
         self.go2rtc_api = os.getenv("OPENSIGHT_GO2RTC_API", "http://127.0.0.1:1984")
         self.log_level = os.getenv("OPENSIGHT_LOG_LEVEL", "INFO")
+        # 版本号由镜像构建期注入（GitHub Actions 传 APP_VERSION）；
+        # 本地直接 build 时为 dev，界面据此判断是否已是最新版。
+        self.version = os.getenv("OPENSIGHT_VERSION", "dev").strip() or "dev"
+        self.build = os.getenv("OPENSIGHT_BUILD", "").strip()
         os.makedirs(self.data_dir, exist_ok=True)
 
     def __getitem__(self, key: str) -> Any:

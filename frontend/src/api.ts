@@ -15,6 +15,8 @@ async function req<T>(path: string, opts?: RequestInit): Promise<T> {
 export const api = {
   health: () => req<any>('/health'),
   config: () => req<Config>('/config'),
+  /** 当前镜像版本（自动更新后据此确认是否已升级） */
+  version: () => req<{ version: string; build: string }>('/version'),
 
   galleries: () => req<Gallery[]>('/galleries'),
   createGallery: (name: string, description: string, kind: 'face' | 'pet' = 'face') =>

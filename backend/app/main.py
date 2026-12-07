@@ -66,6 +66,15 @@ def health():
     return {"status": "ok", "engine": engine.name, "time": datetime.utcnow().isoformat()}
 
 
+@app.get("/api/version")
+def get_version():
+    """当前运行的镜像版本，供界面显示与核对自动更新是否生效。
+
+    version 由镜像构建期注入（OPENSIGHT_VERSION）；本地直接 build 时为 dev。
+    """
+    return {"version": settings.version, "build": settings.build}
+
+
 @app.get("/api/config")
 def get_config():
     return {

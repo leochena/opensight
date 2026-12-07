@@ -1,18 +1,41 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2, Network, Github, Settings, Send } from 'lucide-react'
+import { Camera as CameraIcon, Images, Bell, ShieldCheck, Activity, Plus, Trash2, Play, Square, RefreshCw, Search, AlertTriangle, PawPrint, UserRound, Video, X, Download, Compass, HeartHandshake, Users, Landmark, ExternalLink, Phone, Info, ArrowRight, Store, Building2, Network, Github, Settings, Send, MessageCircle, GitBranch } from 'lucide-react'
 import { api } from './api'
 import StreamPlayer from './StreamPlayer'
 import type { Camera, Config, Gallery, OnvifDevice, ScanDevice, SightEvent } from './types'
 
 type Tab = 'guide' | 'dashboard' | 'galleries' | 'events' | 'settings' | 'privacy'
 
+/** 社区与仓库入口（侧边栏图标 + 引导页都用这一份） */
+const COMMUNITY = {
+  qqGroup: '180096',
+  telegram: 'https://t.me/+eIzfrTPgQupkNjg1',
+  github: 'https://github.com/leochena/opensight',
+  gitee: 'https://gitee.com/laochendeai/opensight',
+}
+
+/** 复制 QQ 群号（QQ 没有稳定的网页加群链接，复制群号最可靠） */
+function useCopyQQ() {
+  const [tip, setTip] = useState(false)
+  const copy = useCallback(async () => {
+    try { await navigator.clipboard.writeText(COMMUNITY.qqGroup) } catch { /* 非安全上下文时退化为仅提示 */ }
+    setTip(true)
+    setTimeout(() => setTip(false), 4000)
+  }, [])
+  return { tip, copy }
+}
+
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('guide')
   const [config, setConfig] = useState<Config | null>(null)
   const [online, setOnline] = useState(false)
+  const [version, setVersion] = useState('')
+  const { tip: qqTip, copy: copyQQ } = useCopyQQ()
 
   useEffect(() => {
     api.config().then(setConfig).catch(() => {})
+    api.version().then(r => setVersion(r.version || '')).catch(() => {})
     const t = setInterval(() => {
       api.health().then(() => setOnline(true)).catch(() => setOnline(false))
     }, 5000)
@@ -38,10 +61,26 @@ export default function App() {
           <NavItem active={tab === 'settings'} onClick={() => setTab('settings')} icon={<Settings size={18} />} label="设置" />
           <NavItem active={tab === 'privacy'} onClick={() => setTab('privacy')} icon={<ShieldCheck size={18} />} label="合规与隐私" />
         </nav>
+        <div className="sidebar-links">
+          <button className="side-icon" onClick={copyQQ} title={`QQ 交流群：${COMMUNITY.qqGroup}（点击复制群号）`} aria-label="QQ 交流群">
+            <MessageCircle size={16} />
+          </button>
+          <a className="side-icon" href={COMMUNITY.telegram} target="_blank" rel="noopener noreferrer" title="Telegram 交流群" aria-label="Telegram 交流群">
+            <Send size={16} />
+          </a>
+          <a className="side-icon" href={COMMUNITY.github} target="_blank" rel="noopener noreferrer" title="GitHub 仓库" aria-label="GitHub 仓库">
+            <Github size={16} />
+          </a>
+          <a className="side-icon" href={COMMUNITY.gitee} target="_blank" rel="noopener noreferrer" title="Gitee 仓库（国内镜像）" aria-label="Gitee 仓库">
+            <GitBranch size={16} />
+          </a>
+        </div>
+        {qqTip && <div className="side-tip">已复制群号 {COMMUNITY.qqGroup}，到 QQ 搜索加群</div>}
         <div className="sidebar-foot">
           <div className={`dot ${online ? 'on' : 'off'}`} />
           <span>{online ? '服务在线' : '服务离线'}</span>
           {config && <span className="engine-tag">{config.engine}</span>}
+          {version && <span className="ver-tag" title="当前镜像版本（自动更新后这里会变）">{version}</span>}
         </div>
       </aside>
 
@@ -227,6 +266,7 @@ const SCENE_ITEMS = [
 ]
 
 function Guide({ onEnter, onNavigate }: { onEnter: () => void; onNavigate: (t: Tab) => void }) {
+  const { tip: qqTip, copy: copyQQ } = useCopyQQ()
   const renderCard = (item: any, Icon: any) => (
     <div className={`guide-card ${item.tone}`} key={item.key}>
       <div className="guide-card-head">
@@ -340,6 +380,23 @@ function Guide({ onEnter, onNavigate }: { onEnter: () => void; onNavigate: (t: T
           <a className="btn" href="https://github.com/leochena/opensight/discussions" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />参与 Discussions</a>
           <span className="muted small">说明数据来源、授权范围与接口形式即可，也欢迎直接贡献 PR</span>
         </div>
+      </div>
+
+      <div className="guide-community">
+        <div className="guide-community-head">
+          <div className="guide-icon"><Users size={22} /></div>
+          <div>
+            <h2>加入交流群</h2>
+            <p className="muted small">装不上、不会配、想贡献数据接口，或者只是想认识同样在做公益的人，都欢迎进来。</p>
+          </div>
+        </div>
+        <div className="guide-community-actions">
+          <a className="btn" href={COMMUNITY.telegram} target="_blank" rel="noopener noreferrer"><Send size={16} />Telegram 交流群</a>
+          <button className="btn" onClick={copyQQ}><MessageCircle size={16} />QQ 群 {COMMUNITY.qqGroup}（点击复制群号）</button>
+          <a className="btn" href={COMMUNITY.github} target="_blank" rel="noopener noreferrer"><Github size={16} />GitHub 仓库</a>
+          <a className="btn" href={COMMUNITY.gitee} target="_blank" rel="noopener noreferrer"><GitBranch size={16} />Gitee 仓库</a>
+        </div>
+        {qqTip && <div className="ok-msg">已复制群号 {COMMUNITY.qqGroup}，打开 QQ 搜索群号即可申请加入。</div>}
       </div>
 
       <div className="guide-disclaimer">

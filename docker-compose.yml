@@ -23,8 +23,18 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        APP_BUILD: ${APP_BUILD:-}
+    # 镜像地址：默认 GitHub Container Registry。
+    # 想用 Docker Hub 就在 .env 里改 BACKEND_IMAGE=<你的DockerHub用户名>/opensight-backend:latest
+    # 保留 build: 是为了让「还没发布镜像时也能本地构建」，发布后 compose 会直接拉镜像。
+    image: ${BACKEND_IMAGE:-ghcr.io/leochena/opensight-backend:latest}
     container_name: mutuallight-worker
     restart: unless-stopped
+    labels:
+      # 只有带这个标签的容器才会被 Watchtower 自动更新
+      - "com.centurylinklabs.watchtower.enable=true"
     depends_on:
       - go2rtc
     volumes:
@@ -57,8 +67,14 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        APP_BUILD: ${APP_BUILD:-}
+    image: ${BACKEND_IMAGE:-ghcr.io/leochena/opensight-backend:latest}
     container_name: mutuallight-api
     restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
     depends_on:
       - worker
     volumes:
@@ -86,11 +102,32 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+    image: ${WEB_IMAGE:-ghcr.io/leochena/opensight-web:latest}
     container_name: mutual-light-web
     restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
     ports:
       - "${WEB_PORT:-8080}:80"
     depends_on:
       - api
     environment:
       - TZ=${TZ:-Asia/Shanghai}
+
+  # 自动更新：定时检查镜像仓库，有新版本就拉取并滚动重启带 watchtower.enable 标签的容器。
+  # 默认通过 .env 里的 COMPOSE_PROFILES=autoupdate 启用（.env.example 已配好）。
+  # 关闭方式：把 .env 里 COMPOSE_PROFILES 改成空，或 docker compose stop watchtower。
+  # 只更新 api / worker / web（靠标签筛选），不会动 go2rtc。
+  watchtower:
+    profiles: ["autoupdate"]
+    image: nickfedor/watchtower:latest
+    container_name: mutuallight-watchtower
+    restart: unless-stopped
+    environment:
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_LABEL_ENABLE=true
+      # 不用滚动重启：compose 的 depends_on 与滚动重启互斥，会被 Watchtower 拒绝
+      - WATCHTOWER_POLL_INTERVAL=${WATCHTOWER_POLL_INTERVAL:-3600}
+      - TZ=${TZ:-Asia/Shanghai}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
