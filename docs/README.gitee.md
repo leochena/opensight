@@ -156,7 +156,7 @@ docker compose pull && docker compose up -d
 | Gitee 仓库 | https://gitee.com/laochendeai/opensight |
 | GitHub 仓库（主仓库） | https://github.com/leochena/opensight |
 
-程序界面**左下角图标**与「使用引导」页都放了这些入口，点 QQ 图标会自动复制群号。
+程序界面**左下角图标**与「使用引导」页都放了这些入口，点 QQ 图标会自动复制群号。遇到版本更新、部署问题，也欢迎在群里反馈。
 
 ---
 
